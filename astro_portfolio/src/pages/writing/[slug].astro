@@ -634,6 +634,63 @@ const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
     margin: 0 0 28px;
   }
 
+  /* Images with a width/height pair keep their aspect ratio while loading */
+  :global(.prose img[width][height]) {
+    height: auto;
+  }
+
+  /* Image loading effect (see components/blogs/ImageReveal.tsx) */
+  :global(.prose .img-reveal) {
+    position: relative;
+    display: block;
+    margin: 0 0 28px;
+    border-radius: var(--radius-overlay);
+    overflow: hidden;
+    background: #161616;
+  }
+  :global(.prose img) {
+    transition: opacity 0.4s ease;
+  }
+  :global(.prose img.img-pending) {
+    opacity: 0;
+  }
+  :global(.prose .img-reveal .img-reveal__img) {
+    display: block;
+    margin: 0;
+  }
+  :global(.prose .img-reveal__fx) {
+    position: absolute;
+    inset: 0;
+    transition: opacity 0.4s ease;
+  }
+  :global(.prose .img-reveal.is-revealed .img-reveal__fx) {
+    opacity: 0;
+  }
+
+  /* Mermaid diagrams: hidden source until rendered, then scroll if too wide */
+  :global(.prose .mermaid-figure) {
+    margin: 0 0 28px;
+    padding: 20px 16px;
+    border-radius: var(--radius-overlay);
+    box-shadow: inset 0 0 0 1px var(--line-faint);
+    background: #161616;
+    overflow-x: auto;
+  }
+  :global(.prose pre.mermaid) {
+    margin: 0;
+    padding: 0;
+    background: none;
+    text-align: center;
+  }
+  :global(.prose pre.mermaid:not([data-processed])) {
+    visibility: hidden;
+    min-height: 200px;
+  }
+  :global(.prose pre.mermaid svg) {
+    max-width: 100%;
+    height: auto;
+  }
+
   /* Wide tables scroll inside themselves instead of widening the page. */
   :global(.prose table) {
     display: block;
@@ -698,6 +755,66 @@ const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
     dockerfile: 'Dockerfile',
     plaintext: '', text: '', txt: '',
   };
+
+  // ── Image loading effect ────────────────────────────────────────────────────
+  // Lazy article images get an img-fx mosaic while they download. The React
+  // and three.js code is only fetched for posts that have images.
+  // Images still downloading are hidden right away (so a half-drawn GIF never
+  // flashes), and shown on load unless the effect has claimed them by then.
+  const pendingImages = Array.from(document.querySelectorAll<HTMLImageElement>('.art-body img'))
+    .filter((img) => !(img.complete && img.naturalWidth > 0));
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (pendingImages.length && !reduceMotion) {
+    const showAll = () => pendingImages.forEach((img) => img.classList.remove('img-pending'));
+    pendingImages.forEach((img) => {
+      img.classList.add('img-pending');
+      const show = () => { if (!img.dataset.fx) img.classList.remove('img-pending'); };
+      img.addEventListener('load', show, { once: true });
+      img.addEventListener('error', show, { once: true });
+    });
+    import('../../components/blogs/ImageReveal')
+      .then(({ mountImageReveals }) => mountImageReveals(pendingImages))
+      .catch(showAll);
+  }
+
+  // ── Mermaid diagrams ────────────────────────────────────────────────────────
+  // Turn ```mermaid blocks into bare <pre class="mermaid"> (no <code>, so the
+  // terminal chrome below skips them) and load mermaid only when a post has one.
+  const mermaidBlocks = Array.from(
+    document.querySelectorAll<HTMLElement>('.art-body pre > code.language-mermaid'),
+  ).map((code) => {
+    const pre = code.parentElement!;
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid';
+    diagram.textContent = code.textContent ?? '';
+    const figure = document.createElement('figure');
+    figure.className = 'mermaid-figure';
+    figure.appendChild(diagram);
+    pre.replaceWith(figure);
+    return diagram;
+  });
+
+  if (mermaidBlocks.length) {
+    import('mermaid').then(({ default: mermaid }) => {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        fontFamily: 'inherit',
+        themeVariables: {
+          darkMode: true,
+          background: '#161616',
+          primaryColor: '#1f1f1f',
+          primaryTextColor: '#e9e9e8',
+          primaryBorderColor: '#4a4a49',
+          lineColor: '#7f7f7e',
+          clusterBkg: '#111111',
+          clusterBorder: '#3a3a39',
+          titleColor: '#e9e9e8',
+        },
+      });
+      mermaid.run({ nodes: mermaidBlocks });
+    });
+  }
 
   document.querySelectorAll<HTMLElement>('.art-body pre').forEach((pre) => {
     const code = pre.querySelector('code');

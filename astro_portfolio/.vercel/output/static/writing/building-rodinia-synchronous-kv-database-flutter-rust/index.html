@@ -1,0 +1,1132 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="index, follow"><meta name="author" content="Ademola Kolawole"><meta name="description" content="Rodinia is a Redis-inspired key-value store for Flutter with a Rust engine: synchronous reads, an append-only log with crash recovery, a Dart-side LRU cache, per-key encryption and watch(), benchmarked against Hive, get_storage, shared_preferences and sqflite."><meta name="keywords" content="Ademola Kolawole, Product Engineer, Platform Engineer, Software Engineer, Mobile Developer, Flutter, iOS, Android, Go, Portfolio"><!-- Open Graph --><meta property="og:title" content="Building A Synchronous Native Key-Value Database for Flutter + Rust — Ademola Kolawole"><meta property="og:description" content="Rodinia is a Redis-inspired key-value store for Flutter with a Rust engine: synchronous reads, an append-only log with crash recovery, a Dart-side LRU cache, per-key encryption and watch(), benchmarked against Hive, get_storage, shared_preferences and sqflite."><meta property="og:url" content="https://demola.dev/writing/building-rodinia-synchronous-kv-database-flutter-rust/"><meta property="og:type" content="article"><meta property="og:image" content="https://demola.dev/writing/rodinia/rodinia-banner-1600.gif"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="Ademola Kolawole"><!-- Twitter --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Building A Synchronous Native Key-Value Database for Flutter + Rust — Ademola Kolawole"><meta name="twitter:description" content="Rodinia is a Redis-inspired key-value store for Flutter with a Rust engine: synchronous reads, an append-only log with crash recovery, a Dart-side LRU cache, per-key encryption and watch(), benchmarked against Hive, get_storage, shared_preferences and sqflite."><meta name="twitter:image" content="https://demola.dev/writing/rodinia/rodinia-banner-1600.gif"><meta name="twitter:creator" content="@demola234"><meta name="theme-color" content="#0c0c0c"><link rel="canonical" href="https://demola.dev/writing/building-rodinia-synchronous-kv-database-flutter-rust/"><!-- Favicon --><link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png"><link rel="icon" href="/favicon/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png"><!-- Structured data --><script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Ademola Kolawole",
+        "url": "https://demola.dev",
+        "jobTitle": "Product Engineer",
+        "knowsAbout": ["Flutter", "iOS", "Android", "Go", "Mobile Development"],
+        "sameAs": [
+          "https://github.com/demola234",
+          "https://twitter.com/demola234",
+          "https://linkedin.com/in/ademola-kolawole"
+        ]
+      }
+    </script><meta name="generator" content="Astro v5.16.11"><title>Building A Synchronous Native Key-Value Database for Flutter + Rust — Ademola Kolawole</title><link rel="stylesheet" href="/_astro/experience.BnaL4Ul7.css">
+<link rel="stylesheet" href="/_astro/_slug_.EoelrLLk.css"></head> <body> <div class="site-wrapper">   <div class="art-statusbar" data-astro-cid-jxnjfbl4> <a href="/writing" class="art-back mono" data-astro-cid-jxnjfbl4>← demola.dev / writing</a> <span class="art-read mono" data-astro-cid-jxnjfbl4>35 min read</span> </div>  <div class="share-bar" data-astro-cid-jxnjfbl4>   <span class="share-divider" aria-hidden="true" data-astro-cid-jxnjfbl4></span> <span class="share-label" data-astro-cid-jxnjfbl4>Share</span> <a href="https://twitter.com/intent/tweet?text=Building%20A%20Synchronous%20Native%20Key-Value%20Database%20for%20Flutter%20%2B%20Rust&url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fbuilding-rodinia-synchronous-kv-database-flutter-rust" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on X" data-astro-cid-jxnjfbl4>X</a> <a href="https://linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fbuilding-rodinia-synchronous-kv-database-flutter-rust" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on LinkedIn" data-astro-cid-jxnjfbl4>in</a> <a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fdemola.dev%2Fwriting%2Fbuilding-rodinia-synchronous-kv-database-flutter-rust" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on Facebook" data-astro-cid-jxnjfbl4>f</a> <button onclick="navigator.clipboard.writeText(window.location.href)" class="btn-ghost btn-icon share-icon" aria-label="Copy link" data-astro-cid-jxnjfbl4>⧉</button> </div>  <header class="art-header" data-astro-cid-jxnjfbl4> <div class="art-tags" data-astro-cid-jxnjfbl4> <span class="badge" data-astro-cid-jxnjfbl4>flutter</span><span class="badge" data-astro-cid-jxnjfbl4>rust</span><span class="badge" data-astro-cid-jxnjfbl4>databases</span><span class="badge" data-astro-cid-jxnjfbl4>system design</span> </div> <h1 class="art-title" data-astro-cid-jxnjfbl4>Building A Synchronous Native Key-Value Database for Flutter + Rust</h1> <div class="art-meta mono" data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>Rodinia is a Redis-inspired key-value store for Flutter with a Rust engine: synchronous reads, an append-only log with crash recovery, a Dart-side LRU cache, per-key encryption and watch(), benchmarked against Hive, get_storage, shared_preferences and sqflite.</span> <span data-astro-cid-jxnjfbl4>·</span> <span data-astro-cid-jxnjfbl4>Sun, Nov 15, 2026</span> </div> <!-- byline --> <div class="art-byline" data-astro-cid-jxnjfbl4> <div class="byline-avatar" data-astro-cid-jxnjfbl4> <img src="/memoji.png" alt="Ademola" style="width:100%;transform:scale(1.4) translateY(4px)" data-astro-cid-jxnjfbl4> </div> <div style="flex:1" data-astro-cid-jxnjfbl4> <div class="byline-name" data-astro-cid-jxnjfbl4>Ademola Kolawole</div> <div class="byline-role" data-astro-cid-jxnjfbl4>Product Engineer · Mobile &amp; Platform</div> </div> </div> </header>  <div class="art-cover" data-astro-cid-jxnjfbl4> <img src="/writing/rodinia/rodinia-banner-1600.gif" alt="Building A Synchronous Native Key-Value Database for Flutter + Rust" loading="lazy" decoding="async" data-astro-cid-jxnjfbl4> </div> <div class="art-layout" data-astro-cid-jxnjfbl4> <article class="art-body prose" data-astro-cid-jxnjfbl4> <h2 id="overview">Overview</h2>
+<p>There are plenty of key-value stores for Flutter today: <code>shared_preferences</code>, <code>flutter_secure_storage</code>, <code>get_storage</code> and Hive. They’re all good libraries, and they all make trade-offs. To be honest, some trade-offs can’t be avoided. But some of them, like the platform-channel overhead in SharedPreferences, are easy to ignore until they come back and bite you hard.</p>
+<p>So I built <strong>Rodinia</strong>, a key-value database for Flutter inspired by Redis.</p>
+<p>That might sound like a strange name for a database. Rodinia was an ancient supercontinent that joined almost all of Earth’s landmasses during the Proterozoic Eon. The name comes from the Russian word <em>rodina</em>, meaning “motherland.” I chose it because that’s exactly what this database tries to do: bring the strengths of these approaches together. Also, it sounded cool 😎.</p>
+<p>Before I break down Rodinia’s design, here’s a quick look at what Flutter developers use today, and where each option falls short.</p>
+<h2 id="an-overview-key-value-storage-in-flutter-today">An Overview: key-value storage in Flutter today</h2>
+<p>There are four common choices. Each is good at one thing and pays for it somewhere else.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Library</th><th>How it works</th><th>What it costs</th></tr></thead><tbody><tr><td><code>shared_preferences</code></td><td>Wraps native storage: SharedPreferences or DataStore on Android, <code>UserDefaults</code> on iOS, <code>localStorage</code> on web</td><td>Every call crosses Flutter’s platform channel; cached reads can go stale across engines</td></tr><tr><td><code>flutter_secure_storage</code></td><td>Encrypts with keys from Android Keystore; stores in the iOS Keychain</td><td>Every read goes through the plugin and decrypts; behaviour differs per platform</td></tr><tr><td><code>get_storage</code></td><td>Pure Dart; keeps everything in memory and writes to disk in the background</td><td>Whole dataset in RAM; a write can be lost if the app dies before the disk write finishes</td></tr><tr><td>Hive (<code>hive_ce</code>)</td><td>Pure Dart; keeps each open box in memory and appends every change to a box file</td><td>Writes return a <code>Future</code> you must await to be safe; one isolate per box unless you switch to the slower <code>IsolatedHive</code>; encryption is all-or-nothing per box</td></tr></tbody></table>
+<p>Hive is the closest relative of what I wanted. It’s pure Dart, reads synchronously from memory, and persists through an append-only file, which is the same basic shape as Redis and as Rodinia. It’s also the one that comes closest in the benchmarks later on, so it’s the one to beat.</p>
+<p>Two of those costs shape Rodinia’s design, so they’re worth seeing up close.</p>
+<p><strong>Platform round-trips.</strong> With SharedPreferences, each call is a message to Kotlin or Swift and back:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8"> prefs</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">setString</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'name'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'Ademola'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8"> prefs</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">setString</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'email'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'ademola@example.com'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8"> prefs</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">setInt</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'age'</span><span style="color:#9A9A99">,</span><span style="color:#D2D2D1"> 28</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>Three writes, three trips across the platform boundary.</p>
+<p><strong>Stale caches.</strong> The legacy SharedPreferences API caches values in memory, one cache per Flutter engine. If a background engine changes a value, your main engine can keep reading the old one.</p>
+<p>And beyond those trade-offs, none of the four gives you expiring keys or atomic updates, and only Hive lets you watch a key for changes. I’ll compare them side by side at the end, along with benchmark numbers against all four and sqflite. First, here’s how Rodinia is built.</p>
+<h2 id="enter-rodinia">Enter Rodinia</h2>
+<p>Each library above gets one thing right. SharedPreferences is native and simple. Secure Storage is secure. GetStorage is fast because it reads from memory. Hive pairs memory reads with an append-only file. Rodinia’s goal is to keep those strengths without their costs: synchronous reads like GetStorage and Hive, durable without waiting, encrypted only where you ask for it, and with no platform channels at all.</p>
+<p>The idea came from Redis. Redis holds its data in memory, logs every write to an append-only file, and rebuilds itself from that file on restart. Rodinia does something close to that inside a Flutter app, with the engine written in Rust and one important twist: the Rust side keeps only an <strong>index</strong> in memory, and the hot values live in a <strong>cache on the Dart side</strong>, so most reads never cross into Rust at all.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>+------------------- [ LAYERS ] -------------------+</span></span>
+<span class="line"><span>|                                                  |</span></span>
+<span class="line"><span>| your app                                         |</span></span>
+<span class="line"><span>| ├─ RodiniaStore           dart api               |</span></span>
+<span class="line"><span>| │  ├─ ValueCache          lru, 8 MiB             |</span></span>
+<span class="line"><span>| │  └─ generation pointer  read without ffi       |</span></span>
+<span class="line"><span>| └─ flutter_rust_bridge    sync ffi               |</span></span>
+<span class="line"><span>|    └─ Store               rust, one per process  |</span></span>
+<span class="line"><span>|       ├─ index            key → file offset      |</span></span>
+<span class="line"><span>|       ├─ keyring          aes-256-gcm cipher     |</span></span>
+<span class="line"><span>|       ├─ event bus        watch streams          |</span></span>
+<span class="line"><span>|       └─ wal              rodinia.wal            |</span></span>
+<span class="line"><span>|                                                  |</span></span>
+<span class="line"><span>+--------------------------------------------------+</span></span></code></pre>
+<p>Dart calls straight into one Rust <code>Store</code> per process. Writes go to the log first, then to the index. Reads are answered from a Dart-side cache when they can be, and otherwise from a single positioned read of the log file. The next sections walk through each piece.</p>
+<h3 id="rodinia-as-a-database-architecture">Rodinia as a database architecture</h3>
+<p>A <strong>database architecture</strong> is just the set of decisions that shape how data is stored, reached and kept safe. It helps to break Rodinia down along the same lines you’d use for any database:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Component</th><th>The question it answers</th><th>Rodinia’s answer</th></tr></thead><tbody><tr><td><strong>Data model</strong></td><td>What shape is the data?</td><td>Key-value: a string key maps to bytes, plus a flag for encryption and an optional expiry time</td></tr><tr><td><strong>Storage engine</strong></td><td>Where does live data sit?</td><td>In the log file, found through an in-memory hash index (key → file offset) in the Rust core</td></tr><tr><td><strong>Read path</strong></td><td>How are reads made fast?</td><td>A size-capped LRU cache of recently used values in Dart, kept correct by a shared change counter</td></tr><tr><td><strong>Persistence</strong></td><td>How does data survive a restart?</td><td>An append-only, checksummed write-ahead log, replayed on startup and compacted automatically</td></tr><tr><td><strong>Interface</strong></td><td>How do you talk to it?</td><td>Synchronous Dart methods over FFI, modeled on Redis commands</td></tr></tbody></table>
+<h3 id="which-tier-is-it">Which tier is it?</h3>
+<p>Database architectures are often described in <strong>tiers</strong>, by how many layers sit between your code and the data:</p>
+<ul>
+<li><strong>Three-tier:</strong> your app talks to a backend server, which talks to the database. Most web systems work this way.</li>
+<li><strong>Two-tier (client-server):</strong> your app talks directly to a database server over the network. This is how you’d normally use Redis.</li>
+<li><strong>One-tier (embedded):</strong> the database runs inside your app’s own process. No server, no network, no socket. SQLite works this way.</li>
+</ul>
+<p>Rodinia is deliberately one-tier. It borrows Redis’s ideas but not its client-server shape, because an app shouldn’t need a server process to remember a theme setting. Every call is a function call into a library already loaded in memory.</p>
+<h3 id="why-memory-first">Why memory first?</h3>
+<p>Because reading RAM is far faster than reading storage. A main-memory access takes on the order of 100 nanoseconds, while a random read from an SSD takes on the order of 100 microseconds, roughly a thousand times longer (approximate, widely cited figures). Phone flash storage sits in the same slow range, although the operating system’s page cache hides a lot of it for recently touched files.</p>
+<p>That’s the bet Redis makes, and Rodinia makes it too, with a budget: keep the values you actually use in memory so repeated reads never wait on storage, and use the disk as the source of truth so nothing is lost.</p>
+<h2 id="talking-to-rust-without-platform-channels">Talking to Rust without platform channels</h2>
+<p>Rodinia skips Flutter’s plugin channels entirely. The Dart side calls the Rust core through <a href="https://cbeuw.github.io/flutter_rust_bridge/">flutter_rust_bridge</a>, and almost every storage function is marked as a synchronous call:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#9A9A99">#[</span><span style="color:#E9E9E8">flutter_rust_bridge</span><span style="color:#9A9A99">::</span><span style="color:#E9E9E8">frb</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">sync</span><span style="color:#9A9A99">)]</span></span>
+<span class="line"><span style="color:#FFFFFF">pub</span><span style="color:#FFFFFF"> fn</span><span style="color:#FFFFFF"> store_set</span><span style="color:#9A9A99">(</span></span>
+<span class="line"><span style="color:#E9E9E8">    key</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> String</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">    value</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Vec</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">>,</span></span>
+<span class="line"><span style="color:#E9E9E8">    ttl_ms</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Option</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">i64</span><span style="color:#9A9A99">>,</span></span>
+<span class="line"><span style="color:#E9E9E8">    encrypted</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">    durable</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> Result</span><span style="color:#9A9A99">&#x3C;(),</span><span style="color:#DCDCDB"> StoreError</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    store</span><span style="color:#9A9A99">()?.</span><span style="color:#FFFFFF">set</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> ttl_ms</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> encrypted</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> durable</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>That <code>sync</code> annotation is the whole point. A call goes straight from Dart into native code over FFI and returns a value. There’s no message serialized onto a platform channel, no Kotlin or Swift handler, and no <code>Future</code> to await.</p>
+<p>So on the Dart side, only opening the store is asynchronous, because it has to initialize the bridge first. Everything after that is plain synchronous code:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> dir </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#FFFFFF"> getApplicationDocumentsDirectory</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> store </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#DCDCDB"> RodiniaStore</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">open</span><span style="color:#E9E9E8">(dir</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">path)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'username'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'Ademola'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> username </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">get</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">String</span><span style="color:#E9E9E8">>(</span><span style="color:#B3B3B2">'username'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>Compare that with the SharedPreferences example from earlier. Three writes no longer mean three trips across the platform boundary.</p>
+<h3 id="one-store-per-process">One store per process</h3>
+<p>The store itself lives in a Rust <code>static</code>:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">static</span><span style="color:#D2D2D1"> STORE</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> OnceLock</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">Store</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> =</span><span style="color:#DCDCDB"> OnceLock</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">new</span><span style="color:#9A9A99">();</span></span></code></pre>
+<p>The native library is loaded once per process, so there is exactly one index and one log file no matter how many Flutter engines or isolates are running. A background engine and your main engine read and write the same data. This is how Rodinia sidesteps the stale-cache problem from SharedPreferences. (Each Dart handle does keep its own read cache, but as you’ll see shortly, every one of those caches knows when someone else has written.)</p>
+<p>One caveat: this holds within a process. If part of your app runs in a separate OS process, such as an Android service declared with its own process, it gets its own copy of the store.</p>
+<h3 id="guarding-the-global">Guarding the global</h3>
+<p>A global needs rules about who can touch it. Two small functions enforce them:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">fn</span><span style="color:#FFFFFF"> store</span><span style="color:#9A9A99">()</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> Result</span><span style="color:#9A9A99">&#x3C;&#x26;'</span><span style="color:#DCDCDB">static</span><span style="color:#DCDCDB"> Store</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> StoreError</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#D2D2D1">    STORE</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">get</span><span style="color:#9A9A99">().</span><span style="color:#FFFFFF">ok_or</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">StoreError</span><span style="color:#9A9A99">::</span><span style="color:#DCDCDB">NotInitialized</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9A9A99">#[</span><span style="color:#E9E9E8">flutter_rust_bridge</span><span style="color:#9A9A99">::</span><span style="color:#E9E9E8">frb</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">sync</span><span style="color:#9A9A99">)]</span></span>
+<span class="line"><span style="color:#FFFFFF">pub</span><span style="color:#FFFFFF"> fn</span><span style="color:#FFFFFF"> store_open</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">path</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> String</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> Result</span><span style="color:#9A9A99">&#x3C;(),</span><span style="color:#DCDCDB"> StoreError</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> opened </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> Store</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">open</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">path</span><span style="color:#9A9A99">)?;</span></span>
+<span class="line"><span style="color:#D2D2D1">    STORE</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">opened</span><span style="color:#9A9A99">).</span><span style="color:#FFFFFF">map_err</span><span style="color:#9A9A99">(|</span><span style="color:#E9E9E8">_</span><span style="color:#9A9A99">|</span><span style="color:#E9E9E8"> StoreError</span><span style="color:#9A9A99">::</span><span style="color:#DCDCDB">AlreadyInitialized</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>Every public function goes through <code>store()</code>, so calling <code>set</code> before <code>open</code> is a clean <code>NotInitialized</code> error rather than a crash. <code>OnceLock::set</code> only succeeds once, so a second <code>open</code> can’t silently replace the store and throw away its state.</p>
+<p>The Dart wrapper checks before it opens, which makes <code>RodiniaStore.open</code> safe to call from anywhere:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">static</span><span style="color:#DCDCDB"> Future</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">RodiniaStore</span><span style="color:#E9E9E8">> </span><span style="color:#FFFFFF">open</span><span style="color:#E9E9E8">(</span></span>
+<span class="line"><span style="color:#DCDCDB">  String</span><span style="color:#E9E9E8"> path</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#DCDCDB">  int</span><span style="color:#E9E9E8"> cacheBytes </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 8</span><span style="color:#9A9A99"> *</span><span style="color:#D2D2D1"> 1024</span><span style="color:#9A9A99"> *</span><span style="color:#D2D2D1"> 1024</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#DCDCDB">  bool</span><span style="color:#E9E9E8"> preload </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> true</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">}) </span><span style="color:#FFFFFF">async</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (</span><span style="color:#9A9A99">!</span><span style="color:#DCDCDB">RustLib</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">instance</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">initialized) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    await</span><span style="color:#DCDCDB"> RustLib</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">init</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  }</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (</span><span style="color:#9A9A99">!</span><span style="color:#FFFFFF">native</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">storeIsOpen</span><span style="color:#E9E9E8">()) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    native</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">storeOpen</span><span style="color:#E9E9E8">(path</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> path)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  }</span></span>
+<span class="line"><span style="color:#FFFFFF">  final</span><span style="color:#E9E9E8"> store </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> RodiniaStore</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">_(</span></span>
+<span class="line"><span style="color:#DCDCDB">    ValueCache</span><span style="color:#E9E9E8">(cacheBytes)</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#DCDCDB">    Pointer</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">Uint64</span><span style="color:#E9E9E8">></span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">fromAddress</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">native</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">storeGenerationAddress</span><span style="color:#E9E9E8">())</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">  )</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (preload </span><span style="color:#9A9A99">&#x26;&#x26;</span><span style="color:#E9E9E8"> cacheBytes </span><span style="color:#9A9A99">></span><span style="color:#D2D2D1"> 0</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#E9E9E8">    _preloads[store] </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">_preload</span><span style="color:#E9E9E8">(cacheBytes)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  }</span></span>
+<span class="line"><span style="color:#FFFFFF">  return</span><span style="color:#E9E9E8"> store</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Two new parameters show up here, <code>cacheBytes</code> and <code>preload</code>, plus a raw pointer. Those are the caching layer, and they get their own section below.</p>
+<h3 id="from-dart-values-to-bytes">From Dart values to bytes</h3>
+<p>The Rust core only knows about bytes: every value is a <code>Vec&#x3C;u8></code>. Typing happens at the edge, in Dart:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#DCDCDB">Uint8List</span><span style="color:#FFFFFF"> _encode</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">T</span><span style="color:#E9E9E8">>(</span><span style="color:#DCDCDB">T</span><span style="color:#E9E9E8"> value) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (value </span><span style="color:#9A9A99">is</span><span style="color:#DCDCDB"> Uint8List</span><span style="color:#E9E9E8">) </span><span style="color:#FFFFFF">return</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (value </span><span style="color:#9A9A99">is</span><span style="color:#DCDCDB"> List</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">int</span><span style="color:#E9E9E8">>) </span><span style="color:#FFFFFF">return</span><span style="color:#DCDCDB"> Uint8List</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">fromList</span><span style="color:#E9E9E8">(value)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (value </span><span style="color:#9A9A99">is</span><span style="color:#DCDCDB"> String</span><span style="color:#E9E9E8">) </span><span style="color:#FFFFFF">return</span><span style="color:#E9E9E8"> utf8</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">encode</span><span style="color:#E9E9E8">(value)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  return</span><span style="color:#E9E9E8"> utf8</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">encode</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">jsonEncode</span><span style="color:#E9E9E8">(value))</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Raw bytes pass through untouched, strings become UTF-8, and anything else (<code>int</code>, <code>bool</code>, <code>Map</code>, <code>List</code>) goes through JSON. That keeps the engine simple and makes binary data, like an image thumbnail, free of any encoding overhead.</p>
+<p>The trade-off is that <code>get&#x3C;T></code> trusts you: the <code>T</code> you read with should match the type you wrote. Read a stored <code>Map</code> as <code>get&#x3C;String></code> and you get its JSON text back.</p>
+<h2 id="the-storage-engine-an-index-over-a-log">The storage engine: an index over a log</h2>
+<p>The first version of Rodinia kept every value in a Rust <code>HashMap</code>, exactly like Redis. It worked, but it meant every read still paid for a trip across FFI and a copy of the value back into Dart, and the whole dataset sat in RAM whether you used it or not. The current engine splits that job in two: Rust keeps an <strong>index</strong> that says where each value lives in the log, and Dart keeps a <strong>cache</strong> of the values you actually read.</p>
+<h3 id="first-whats-a-write-ahead-log">First, what’s a Write-ahead log?</h3>
+<p>A write-ahead log (WAL) is a file that records every change <em>before</em> that change is applied. Instead of saving what your data looks like right now, it saves the list of things that happened to it:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>set   theme    = dark</span></span>
+<span class="line"><span>set   username = Ademola</span></span>
+<span class="line"><span>delete token</span></span>
+<span class="line"><span>set   theme    = light</span></span></code></pre>
+<p>The log is append-only. New entries always go at the end, and old entries are never edited.</p>
+<p>The name comes from the one rule it follows: <strong>write to the log first, apply the change second</strong>. Because of that rule, the log always holds every change that was confirmed. If the app crashes, you can rebuild the exact state by replaying the log from top to bottom. Replay the four lines above and you end up with <code>theme = light</code> and <code>username = Ademola</code>.</p>
+<p>This isn’t a new idea. PostgreSQL and SQLite use write-ahead logs, and Redis’s append-only file is the same thing under another name. Writing to the end of one file is also about the cheapest thing you can ask a disk to do: no searching, no rewriting what’s already there.</p>
+<p>The catch is visible in the example: <code>theme</code> appears twice, and only the last value matters. The log keeps growing even when your data doesn’t. We’ll come back to that under compaction.</p>
+<h3 id="the-index">The index</h3>
+<p>In Rodinia, the log file <strong>is</strong> the data, and the index is how you find things in it. Here is the state Rust keeps in memory:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">struct</span><span style="color:#DCDCDB"> State</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#E9E9E8">    wal</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Wal</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">    index</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> HashMap</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">String</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> IndexEntry</span><span style="color:#9A9A99">>,</span></span>
+<span class="line"><span style="color:#E9E9E8">    live_bytes</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> u64</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">pub</span><span style="color:#FFFFFF"> struct</span><span style="color:#DCDCDB"> IndexEntry</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    pub</span><span style="color:#E9E9E8"> loc</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> ValueLoc</span><span style="color:#9A9A99">,</span><span style="color:#7F7F7E;font-style:italic">      // offset and length of the value in the file</span></span>
+<span class="line"><span style="color:#FFFFFF">    pub</span><span style="color:#E9E9E8"> record_len</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> u32</span><span style="color:#9A9A99">,</span><span style="color:#7F7F7E;font-style:italic">    // size of the whole record</span></span>
+<span class="line"><span style="color:#FFFFFF">    pub</span><span style="color:#E9E9E8"> encrypted</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#FFFFFF">    pub</span><span style="color:#E9E9E8"> expires_at</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Option</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">u64</span><span style="color:#9A9A99">>,</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>For every live key, the index stores where its value starts in the file, how long it is, whether it’s encrypted and when it expires. Not the value itself. That keeps Rust’s memory proportional to the <strong>number of keys</strong>, not the <strong>size of the data</strong>: a thousand 1 KiB values cost the index a thousand small entries, not a megabyte.</p>
+<p>Hive users will recognise the idea: it’s what a Hive <em>lazy</em> box does, keeping only keys in memory and reading values from the file on demand. The difference is that Rodinia pairs the index with a cache, so you don’t have to choose between a regular box (fast reads, everything in RAM) and a lazy box (small memory, every read hits the file).</p>
+<p>A read becomes one hash lookup and one positioned read:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">fn</span><span style="color:#FFFFFF"> read_live</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">self</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> key</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> &#x26;</span><span style="color:#DCDCDB">str</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> Result</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">Option</span><span style="color:#9A9A99">&#x3C;(</span><span style="color:#DCDCDB">Vec</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">>,</span><span style="color:#DCDCDB"> IndexEntry</span><span style="color:#9A9A99">)>,</span><span style="color:#DCDCDB"> StoreError</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> state </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">state</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">read</span><span style="color:#9A9A99">();</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#DCDCDB"> Some</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">entry</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =</span><span style="color:#E9E9E8"> state</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">index</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">get</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">).</span><span style="color:#FFFFFF">copied</span><span style="color:#9A9A99">()</span><span style="color:#FFFFFF"> else</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        return</span><span style="color:#DCDCDB"> Ok</span><span style="color:#9A9A99">(</span><span style="color:#DCDCDB">None</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#9A9A99">    };</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#E9E9E8"> entry</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">is_expired</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">now_ms</span><span style="color:#9A9A99">())</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        drop</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">state</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#E9E9E8">        self</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">expire_key</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#FFFFFF">        return</span><span style="color:#DCDCDB"> Ok</span><span style="color:#9A9A99">(</span><span style="color:#DCDCDB">None</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#DCDCDB">    Ok</span><span style="color:#9A9A99">(</span><span style="color:#DCDCDB">Some</span><span style="color:#9A9A99">((</span><span style="color:#E9E9E8">state</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">read</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">entry</span><span style="color:#9A9A99">)?,</span><span style="color:#E9E9E8"> entry</span><span style="color:#9A9A99">)))</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p><code>state.read</code> is a <code>pread</code> on Unix (<code>seek_read</code> on Windows). A positioned read doesn’t move a shared file cursor, so many readers can read at once under the read lock without stepping on each other. And because the file was just written, those bytes are usually still in the operating system’s page cache, so “reading from disk” is mostly a memory copy in practice.</p>
+<p>If the entry has expired, <code>read_live</code> reports it as missing and removes it, logging a <code>Delete</code> so it stays gone after a restart. That’s Redis’s lazy expiry: no background timer, just a check on access.</p>
+<h3 id="the-log-format">The log format</h3>
+<p>The first version wrote each record as a 4-byte length followed by a <a href="https://github.com/bincode-org/bincode">bincode</a> blob. The index needs something more precise than that: it has to know exactly where a value starts inside a record. So the format is now a fixed layout of its own. The file begins with a 5-byte header, <code>RDNA\x02</code>, and every record looks like this (integers are little-endian):</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>┌──────────┬──────────┬────────────────────────── body ──────────────────────────┐</span></span>
+<span class="line"><span>│ body_len │ crc32    │ kind │ flags │ expires_at │ key_len │ key │ value        │</span></span>
+<span class="line"><span>│ u32      │ u32      │ u8   │ u8    │ u64        │ u32     │     │              │</span></span>
+<span class="line"><span>└──────────┴──────────┴──────┴───────┴────────────┴─────────┴─────┴──────────────┘</span></span></code></pre>
+<p>Two choices matter here:</p>
+<ul>
+<li><strong>The value always comes last.</strong> That’s what lets the index store just an offset and a length, and read a value with a single positioned read.</li>
+<li><strong>Every record carries a CRC-32 of its body.</strong> A record whose checksum doesn’t match is treated as the end of the log, which is what makes crash recovery trustworthy (more on that below).</li>
+</ul>
+<p>A 16-byte value under a 10-byte key takes 8 + 14 + 10 + 16 = 48 bytes on disk.</p>
+<h3 id="walking-through-set">Walking through set()</h3>
+<p>Every mutation follows the same order:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>+----------------------- [ WRITE ] ------------------------+</span></span>
+<span class="line"><span>|                                                          |</span></span>
+<span class="line"><span>| 1  encrypt the value if asked                            |</span></span>
+<span class="line"><span>|    before taking any lock                                |</span></span>
+<span class="line"><span>| │                                                        |</span></span>
+<span class="line"><span>| 2  take the write lock on the state                      |</span></span>
+<span class="line"><span>| │                                                        |</span></span>
+<span class="line"><span>| 3  append the record to the log                          |</span></span>
+<span class="line"><span>|    fdatasync it if the call is durable                   |</span></span>
+<span class="line"><span>| │                                                        |</span></span>
+<span class="line"><span>| 4  point the index at the new value                      |</span></span>
+<span class="line"><span>| │                                                        |</span></span>
+<span class="line"><span>| 5  compact if the log is mostly dead history             |</span></span>
+<span class="line"><span>| │                                                        |</span></span>
+<span class="line"><span>| 6  release the lock, bump the counter, publish the event |</span></span>
+<span class="line"><span>|                                                          |</span></span>
+<span class="line"><span>+----------------------------------------------------------+</span></span></code></pre>
+<p>Here’s that order playing out for an encrypted write of <code>settings.theme</code>: the value is encrypted, the record is appended, the index moves, the counter goes up and the event fires.</p>
+<p><img src="/writing/rodinia/rodinia-write.gif" alt="An encrypted write running through the six steps: bytes scrambled into ciphertext, the record appended to rodinia.wal, the index row updated, the counter bumped and a KeyUpdated event published, then the record broken into its fields" loading="lazy" decoding="async" width="970" height="874"></p>
+<p>Here’s the real code:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">pub</span><span style="color:#FFFFFF"> fn</span><span style="color:#FFFFFF"> set</span><span style="color:#9A9A99">(</span></span>
+<span class="line"><span style="color:#9A9A99">    &#x26;</span><span style="color:#E9E9E8">self</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">    key</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> String</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">    value</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Vec</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">>,</span></span>
+<span class="line"><span style="color:#E9E9E8">    ttl_ms</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Option</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">i64</span><span style="color:#9A9A99">>,</span></span>
+<span class="line"><span style="color:#E9E9E8">    encrypted</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">    durable</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> Result</span><span style="color:#9A9A99">&#x3C;(),</span><span style="color:#DCDCDB"> StoreError</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">    // Do the expensive work first, before taking any lock.</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> stored </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">encode_value</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> encrypted</span><span style="color:#9A9A99">)?;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">    // Log first, then index, all under the write lock.</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> existed </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">state</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">write</span><span style="color:#9A9A99">().</span><span style="color:#FFFFFF">write_set</span><span style="color:#9A9A99">(</span></span>
+<span class="line"><span style="color:#9A9A99">        &#x26;</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#9A9A99">        &#x26;</span><span style="color:#E9E9E8">stored</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">        encrypted</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#FFFFFF">        expires_at_from_ttl</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">ttl_ms</span><span style="color:#9A9A99">),</span></span>
+<span class="line"><span style="color:#E9E9E8">        durable</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#9A9A99">    )?;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">    // After the lock is released: bump the counter, tell subscribers.</span></span>
+<span class="line"><span style="color:#E9E9E8">    self</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">publish_write</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> existed</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#DCDCDB">    Ok</span><span style="color:#9A9A99">(())</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>And <code>write_set</code>, where the log and the index meet:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">fn</span><span style="color:#FFFFFF"> write_set</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#FFFFFF">mut</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> key</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> &#x26;</span><span style="color:#DCDCDB">str</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> &#x26;[</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">],</span><span style="color:#E9E9E8"> encrypted</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">             expires_at</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Option</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">u64</span><span style="color:#9A9A99">>,</span><span style="color:#E9E9E8"> durable</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> Result</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">bool</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> StoreError</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> record </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> Record</span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> kind</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> RecordKind</span><span style="color:#9A9A99">::</span><span style="color:#DCDCDB">Set</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> key</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> encrypted</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> expires_at </span><span style="color:#9A9A99">};</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">    // Log first. If this fails, the index is untouched.</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#9A9A99"> (</span><span style="color:#E9E9E8">loc</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> record_len</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">wal</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">append</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">record</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> durable</span><span style="color:#9A9A99">)?;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">    // Only now point the index at the new value.</span></span>
+<span class="line"><span style="color:#E9E9E8">    self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">live_bytes </span><span style="color:#9A9A99">+=</span><span style="color:#E9E9E8"> record_len </span><span style="color:#FFFFFF">as</span><span style="color:#DCDCDB"> u64</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> old </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">index</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">insert</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">to_string</span><span style="color:#9A9A99">(),</span><span style="color:#DCDCDB"> IndexEntry</span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> loc</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> record_len</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> encrypted</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> expires_at </span><span style="color:#9A9A99">});</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#FFFFFF"> let</span><span style="color:#DCDCDB"> Some</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">old</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =</span><span style="color:#E9E9E8"> old </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#E9E9E8">        self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">live_bytes </span><span style="color:#9A9A99">-=</span><span style="color:#E9E9E8"> old</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">record_len </span><span style="color:#FFFFFF">as</span><span style="color:#DCDCDB"> u64</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">    self</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">compact_if_mostly_dead</span><span style="color:#9A9A99">();</span></span>
+<span class="line"><span style="color:#DCDCDB">    Ok</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">old</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">is_some</span><span style="color:#9A9A99">())</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>Three decisions are worth calling out:</p>
+<ul>
+<li><strong>Encryption happens outside the lock.</strong> AES-GCM is the slowest part of a write, so doing it before locking keeps other readers and writers from waiting on it.</li>
+<li><strong>The log write and the index update happen under one lock.</strong> That guarantees the order of records in the log matches the order of changes in the index, so a replay rebuilds exactly the same state.</li>
+<li><strong>Events fire after the lock is dropped.</strong> A slow listener on the Dart side can’t hold up the next write.</li>
+</ul>
+<p><code>Wal::append</code> writes the encoded record with a single <code>write_all</code>. If the write fails halfway, it truncates the file back to where the record started, so a failed write can’t leave half a record in the middle of the log.</p>
+<p>The log is written <strong>before</strong> the index changes, and before the call returns to Dart. So when <code>store.set()</code> returns, the record has already been handed to the operating system. If the app is killed a moment later, the write survives. That’s the gap GetStorage leaves open.</p>
+<h3 id="choosing-durability-per-write">Choosing durability per write</h3>
+<p>The first version always stopped at “handed to the operating system.” That survives an app crash, but not a power cut. Now every mutating call takes a <code>durable</code> flag:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'settings.theme'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'dark'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">                         // fast: written to the OS</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'wallet.balance'</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> balance</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> durable</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> true</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">         // safe: fdatasync before returning</span></span></code></pre>
+<p>The difference between the two is one sync call, and it decides which failures a write survives:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>+------------------ [ DURABILITY ] ------------------+</span></span>
+<span class="line"><span>|                                                    |</span></span>
+<span class="line"><span>|                   | durable: false | durable: true |</span></span>
+<span class="line"><span>| ------------------+----------------+-------------- |</span></span>
+<span class="line"><span>| app crash or kill |              ✓ |             ✓ |</span></span>
+<span class="line"><span>| power loss        |              – |             ✓ |</span></span>
+<span class="line"><span>| fdatasync         |              – |             ✓ |</span></span>
+<span class="line"><span>| cost on s10e      |         5–8 µs |      a few ms |</span></span>
+<span class="line"><span>|                                                    |</span></span>
+<span class="line"><span>+----------------------------------------------------+</span></span></code></pre>
+<p><code>durable: false</code> is the default. This is Redis’s <code>appendfsync</code> idea, applied per call instead of per server: you decide which writes are worth a sync.</p>
+<h3 id="crash-recovery">Crash recovery</h3>
+<p>On startup, <code>Wal::open</code> replays the log in one forward pass to rebuild the index: a <code>Set</code> points a key at its value, a <code>Delete</code> removes the key, a <code>Clear</code> empties the index. Values are never loaded during replay; only their locations are recorded. Expired keys are dropped once the replay finishes.</p>
+<p>If the app crashed halfway through writing a record, the final record will be truncated or its checksum won’t match. Replay stops at the first record that is incomplete or fails its CRC:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">loop</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#FFFFFF"> mut</span><span style="color:#E9E9E8"> frame </span><span style="color:#9A9A99">=</span><span style="color:#9A9A99"> [</span><span style="color:#D2D2D1">0</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">;</span><span style="color:#D2D2D1"> FRAME_LEN</span><span style="color:#FFFFFF"> as</span><span style="color:#DCDCDB"> usize</span><span style="color:#9A9A99">];</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#E9E9E8"> reader</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">read_exact</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#FFFFFF">mut</span><span style="color:#E9E9E8"> frame</span><span style="color:#9A9A99">).</span><span style="color:#FFFFFF">is_err</span><span style="color:#9A9A99">()</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        break</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> body_len </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> u32</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">from_le_bytes</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">frame</span><span style="color:#9A9A99">[..</span><span style="color:#D2D2D1">4</span><span style="color:#9A9A99">].</span><span style="color:#FFFFFF">try_into</span><span style="color:#9A9A99">().</span><span style="color:#FFFFFF">unwrap</span><span style="color:#9A9A99">())</span><span style="color:#FFFFFF"> as</span><span style="color:#DCDCDB"> u64</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#E9E9E8"> offset </span><span style="color:#9A9A99">+</span><span style="color:#D2D2D1"> FRAME_LEN</span><span style="color:#9A9A99"> +</span><span style="color:#E9E9E8"> body_len </span><span style="color:#9A9A99">></span><span style="color:#E9E9E8"> file_len </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#FFFFFF">        break</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic"> // the record claims more bytes than the file has</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">    // ...read the body...</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#DCDCDB"> Some</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">decoded</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =</span><span style="color:#E9E9E8"> record</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">decode</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">buf</span><span style="color:#9A9A99">)</span><span style="color:#FFFFFF"> else</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        break</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic"> // bad checksum or malformed record</span></span>
+<span class="line"><span style="color:#9A9A99">    };</span></span>
+<span class="line"><span style="color:#FFFFFF">    match</span><span style="color:#E9E9E8"> decoded</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">kind </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#DCDCDB">        RecordKind</span><span style="color:#9A9A99">::</span><span style="color:#DCDCDB">Set</span><span style="color:#9A9A99"> =></span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> index</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">insert</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">decoded</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#7F7F7E;font-style:italic"> /* location */</span><span style="color:#9A9A99">);</span><span style="color:#9A9A99"> }</span></span>
+<span class="line"><span style="color:#DCDCDB">        RecordKind</span><span style="color:#9A9A99">::</span><span style="color:#DCDCDB">Delete</span><span style="color:#9A9A99"> =></span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> index</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">remove</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">decoded</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">);</span><span style="color:#9A9A99"> }</span></span>
+<span class="line"><span style="color:#DCDCDB">        RecordKind</span><span style="color:#9A9A99">::</span><span style="color:#DCDCDB">Clear</span><span style="color:#9A9A99"> =></span><span style="color:#E9E9E8"> index</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">clear</span><span style="color:#9A9A99">(),</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">    offset </span><span style="color:#9A9A99">+=</span><span style="color:#E9E9E8"> decoded</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">total_len </span><span style="color:#FFFFFF">as</span><span style="color:#DCDCDB"> u64</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>Every way the log can end badly ends in a <code>break</code>, never an error. If the break happened before the end of the file, the file is truncated back to the last good record and synced, so new appends never land after garbage. The store always opens, with everything up to the last complete record, and a torn write costs you at most the one write that was in flight.</p>
+<p>Here’s a torn write and the replay that follows it:</p>
+<p><img src="/writing/rodinia/rodinia-crash.gif" alt="A write cut short partway through, then replay checking each record, rebuilding the index, stopping at the torn record and truncating it" loading="lazy" decoding="async" width="970" height="348"></p>
+<p>The checksum is the part the first version didn’t have. A length prefix alone can tell you a record is <em>short</em>; it can’t tell you a record is <em>wrong</em>. With a CRC, a half-flushed record full of zeros is caught too.</p>
+<h3 id="compaction-now-automatic">Compaction, now automatic</h3>
+<p>An append-only log only grows. Overwrite the same key a thousand times and the log holds a thousand records for one live value.</p>
+<p>The index already tracks <code>live_bytes</code>, the total size of the records it points at. Everything else in the file is dead history. So after every write, Rodinia checks:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">fn</span><span style="color:#FFFFFF"> compact_if_mostly_dead</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#FFFFFF">mut</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> file_len </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">wal</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">file_len</span><span style="color:#9A9A99">();</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> dead </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> file_len</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">saturating_sub</span><span style="color:#9A9A99">(</span><span style="color:#D2D2D1">MAGIC</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">len</span><span style="color:#9A9A99">()</span><span style="color:#FFFFFF"> as</span><span style="color:#DCDCDB"> u64</span><span style="color:#9A9A99"> +</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">live_bytes</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#E9E9E8"> file_len </span><span style="color:#9A9A99">></span><span style="color:#D2D2D1"> AUTO_COMPACT_MIN_BYTES</span><span style="color:#9A9A99"> &#x26;&#x26;</span><span style="color:#E9E9E8"> dead </span><span style="color:#9A9A99">></span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">live_bytes </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#E9E9E8"> _ </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">compact</span><span style="color:#9A9A99">();</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>Two rules: the file must be over 1 MiB, so small stores don’t compact constantly, and dead bytes must exceed live bytes. That keeps the file at most about twice the size of its live data, and every compaction is paid for by at least as many bytes of writes as it rewrites. You can still call <code>compact()</code> yourself; it purges expired keys first.</p>
+<p>Compaction writes one <code>Set</code> per live key to <code>rodinia.wal.tmp</code>, syncs it, renames it over the old log and syncs the directory. A rename is atomic, so a crash during compaction leaves you with either the old log or the new one, never a half-written mix. If the process dies before the rename, the next <code>open</code> deletes the leftover temp file. Afterwards, the index is handed the new offsets for every value.</p>
+<p>Here it is in a small model, with the floor lowered to 420 B so it trips after a few overwrites:</p>
+<p><img src="/writing/rodinia/rodinia-compact.gif" alt="Repeated overwrites growing dead bytes until both rules pass, then live records copied to rodinia.wal.tmp, synced and renamed over the log" loading="lazy" decoding="async" width="970" height="532"></p>
+<h2 id="the-caching-layer-reads-without-crossing-the-bridge">The caching layer: reads without crossing the bridge</h2>
+<p>An FFI call is cheap, but it isn’t free. Every <code>get</code> that goes into Rust pays for the call, the lock, a <code>pread</code>, a copy of the bytes into a Dart <code>Uint8List</code>, and a UTF-8 decode back into a <code>String</code>. In the benchmarks below that adds up to about 3 µs for a 16-byte value and 12 µs for a 1 KiB one. For one read, nobody notices. For a screen that reads thirty settings on every rebuild, it starts to show.</p>
+<p>So each Dart handle now keeps its own cache, and a repeated <code>get</code> never leaves Dart:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#DCDCDB">T</span><span style="color:#9A9A99">?</span><span style="color:#FFFFFF"> get</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">T</span><span style="color:#E9E9E8">>(</span><span style="color:#DCDCDB">String</span><span style="color:#E9E9E8"> key) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  _syncCache</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  final</span><span style="color:#E9E9E8"> cached </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> _cache</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">lookup</span><span style="color:#E9E9E8">(key</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> _nowMs) </span><span style="color:#9A9A99">??</span><span style="color:#FFFFFF"> _load</span><span style="color:#E9E9E8">(key)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  return</span><span style="color:#E9E9E8"> cached </span><span style="color:#9A9A99">==</span><span style="color:#D2D2D1"> null</span><span style="color:#9A9A99"> ?</span><span style="color:#D2D2D1"> null</span><span style="color:#9A9A99"> :</span><span style="color:#FFFFFF"> _fromCached</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">T</span><span style="color:#E9E9E8">>(cached)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>A miss pays for the whole trip into Rust and fills the cache. The next read of that key stops at the cache:</p>
+<p><img src="/writing/rodinia/rodinia-read.gif" alt="Reads of several keys: a miss lighting the path from the Dart cache through FFI, the index and pread, then a repeat read answered by the cache, and the least recently used value evicted when the cache is full" loading="lazy" decoding="async" width="970" height="400"></p>
+<h3 id="an-lru-cache-capped-in-bytes">An LRU cache capped in bytes</h3>
+<p><code>ValueCache</code> is a least-recently-used cache built on Dart’s <code>LinkedHashMap</code>, which remembers insertion order. A hit is removed and re-inserted at the end, so the first entry is always the least recently used and is the one evicted:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#DCDCDB">CachedValue</span><span style="color:#9A9A99">?</span><span style="color:#FFFFFF"> lookup</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">String</span><span style="color:#E9E9E8"> key</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> int</span><span style="color:#DCDCDB"> Function</span><span style="color:#E9E9E8">() nowMs) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  final</span><span style="color:#E9E9E8"> value </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> _entries</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">remove</span><span style="color:#E9E9E8">(key)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (value </span><span style="color:#9A9A99">==</span><span style="color:#D2D2D1"> null</span><span style="color:#E9E9E8">) </span><span style="color:#FFFFFF">return</span><span style="color:#D2D2D1"> null</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (value</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">expiresAtMs </span><span style="color:#9A9A99">!=</span><span style="color:#D2D2D1"> null</span><span style="color:#9A9A99"> &#x26;&#x26;</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">isExpiredAt</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">nowMs</span><span style="color:#E9E9E8">())) {</span></span>
+<span class="line"><span style="color:#E9E9E8">    _sizeBytes </span><span style="color:#9A9A99">-=</span><span style="color:#FFFFFF"> _cost</span><span style="color:#E9E9E8">(key</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> value)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">    return</span><span style="color:#D2D2D1"> null</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  }</span></span>
+<span class="line"><span style="color:#E9E9E8">  _entries[key] </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  return</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Every operation is O(1). The cap is in <strong>bytes</strong>, not entries: each entry is charged <code>value bytes + 2 × key length + 64</code> as an estimate of its real memory, and when the total passes <code>cacheBytes</code> (8 MiB by default) the oldest entries are evicted. A single value bigger than the whole cap is simply not cached.</p>
+<p>Each cached value also memoizes its decoding. The first <code>get&#x3C;String></code> decodes the UTF-8 once and keeps the <code>String</code>; strings, numbers and booleans are immutable, so they’re shared on every later read. Maps, lists and byte arrays are handed out as fresh copies, so mutating something you read can never corrupt the cache.</p>
+<p>And when <strong>you</strong> write a value, the cache keeps the exact object you passed in. A <code>get&#x3C;String></code> straight after <code>set</code> returns that same <code>String</code>, with no encoding or decoding in between.</p>
+<h3 id="keeping-every-cache-correct-one-shared-number">Keeping every cache correct: one shared number</h3>
+<p>A cache is only as good as its invalidation. Several things can change the store behind a Dart handle’s back: another handle, another isolate, a background engine. Asking Rust “did anything change?” on every read would cost an FFI call, which is exactly what the cache is trying to avoid.</p>
+<p>The answer is a single counter. Rust keeps an <code>AtomicU64</code>, boxed so its address never moves, and increments it <strong>after</strong> every change: each set, delete, clear, counter update, list change, expiry and key change. When a handle opens, Rust hands Dart the counter’s address once, and from then on Dart reads it directly through a <code>Pointer&#x3C;Uint64></code>, with no call into Rust at all:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">void</span><span style="color:#FFFFFF"> _syncCache</span><span style="color:#E9E9E8">() {</span></span>
+<span class="line"><span style="color:#FFFFFF">  final</span><span style="color:#E9E9E8"> generation </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> _generation</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">value</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">   // a plain memory read</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (generation </span><span style="color:#9A9A99">!=</span><span style="color:#E9E9E8"> _seen) {</span></span>
+<span class="line"><span style="color:#E9E9E8">    _cache</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">clear</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">    _seen </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> generation</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Each handle remembers the last counter value it accounted for, <code>_seen</code>. Before a read, if the counter has moved, someone else changed the store, so the whole cache is dropped. Around its own writes, the handle reads the counter before and after the call and only patches its cache if the counter moved by exactly the number of changes it made itself. Anything else means another writer slipped in, and the cache is dropped instead of patched:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> before </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> _generation</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">value</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> result </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> call</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> after </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> _generation</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">value</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">if</span><span style="color:#E9E9E8"> (before </span><span style="color:#9A9A99">==</span><span style="color:#E9E9E8"> _seen </span><span style="color:#9A9A99">&#x26;&#x26;</span><span style="color:#E9E9E8"> after </span><span style="color:#9A9A99">-</span><span style="color:#E9E9E8"> before </span><span style="color:#9A9A99">==</span><span style="color:#E9E9E8"> expected) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  apply</span><span style="color:#E9E9E8">(result)</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">       // only our write happened: update the cache in place</span></span>
+<span class="line"><span style="color:#E9E9E8">} </span><span style="color:#FFFFFF">else</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#E9E9E8">  _cache</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">clear</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">      // someone else wrote too: start over</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span>
+<span class="line"><span style="color:#E9E9E8">_seen </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> after</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>Why this is safe: Rust increments the counter <em>after</em> the data has changed. A handle that sees the counter unchanged knows nothing has happened that it hasn’t accounted for. Dropping the whole cache is coarse, but it’s cheap and rare, because only writes from somewhere else cause it.</p>
+<p>Here are two handles sharing one counter. The background isolate writes, and the UI isolate notices on its next read:</p>
+<p><img src="/writing/rodinia/rodinia-counter.gif" alt="Two isolates and one shared counter: the background isolate writes, the UI isolate sees the counter has moved, drops its cache and reloads, then both drop their caches after simultaneous writes" loading="lazy" decoding="async" width="970" height="426"></p>
+<h3 id="preloading-on-open">Preloading on open</h3>
+<p>A cache starts empty, which means the first read of every key after launch still goes to Rust. So by default, <code>open</code> starts a background fill. <code>storePreload</code> is the one function that is <em>not</em> <code>sync</code>; it runs on flutter_rust_bridge’s worker pool so it never blocks your isolate. Under the read lock, it collects the live, unencrypted index entries, sorts them by file offset, and reads their values in one forward pass over the file until it reaches <code>cacheBytes</code>.</p>
+<p>It also returns the counter value it read under the lock. Dart applies the batch only if the counter still matches, so anything written while the preload was running wins over the preloaded data. If the preload covered every live key, the cache is marked <strong>complete</strong>, and from then on <code>getAll()</code> is answered from Dart without calling Rust at all.</p>
+<p>Encrypted values are never preloaded, because the key is usually set after <code>open</code>. They enter the cache as they’re read.</p>
+<p>You never have to wait for the preload; reads before it finishes are correct, just not yet served from the cache. If you want to, <code>await store.preloaded</code>. And if memory matters more than first-read speed, <code>RodiniaStore.open(path, preload: false)</code> or <code>cacheBytes: 0</code> turns it off.</p>
+<h2 id="borrowed-from-redis">Borrowed from Redis</h2>
+<p>Redis is the reason Rodinia looks the way it does. Redis keeps its whole dataset in memory, persists through an append-only file, and gives you small, sharp commands instead of a query language. Rodinia brings that model into a Flutter app.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Redis</th><th>Rodinia</th><th>What it does</th></tr></thead><tbody><tr><td><code>SET key value EX</code></td><td><code>set(key, value, ttl: ...)</code></td><td>Write a value, optionally with an expiry</td></tr><tr><td><code>GET</code></td><td><code>get&#x3C;T>(key)</code></td><td>Read a value</td></tr><tr><td><code>INCR</code> / <code>INCRBY</code></td><td><code>increment(key, delta: n)</code></td><td>Atomic counter</td></tr><tr><td><code>SETNX</code></td><td><code>setIfAbsent(key, value)</code></td><td>Write only if the key isn’t already set</td></tr><tr><td><code>RPUSH</code> / <code>LRANGE</code> / <code>LREM</code></td><td><code>listPush</code> / <code>listGet</code> / <code>deleteFromList</code></td><td>Lists stored under one key</td></tr><tr><td><code>PSUBSCRIBE</code></td><td><code>watch('auth.*')</code></td><td>Subscribe to changes by pattern</td></tr><tr><td>AOF</td><td><code>rodinia.wal</code></td><td>Append-only persistence</td></tr><tr><td><code>appendfsync always</code></td><td><code>durable: true</code></td><td>Sync a write to disk before returning</td></tr><tr><td><code>BGREWRITEAOF</code></td><td><code>compact()</code> (also automatic)</td><td>Rewrite the log to live data only</td></tr></tbody></table>
+<h3 id="why-your-keys-matter">Why your keys matter</h3>
+<p>In a relational database, keys identify rows and link tables together. In a key-value store, the key is the <em>only</em> structure you get: there are no tables, columns or queries. So the way you name keys becomes your schema.</p>
+<p>Redis users settle on namespaced keys, with parts separated by a delimiter, and Rodinia is built around the same habit using dots:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'auth.token'</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> token</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> encrypted</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> true</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'auth.refresh_token'</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> refresh</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> encrypted</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> true</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'settings.theme'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'dark'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'settings.locale'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'en-NG'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'cache.feed.page1'</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> feedJson</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> ttl</span><span style="color:#9A9A99">:</span><span style="color:#FFFFFF"> const</span><span style="color:#DCDCDB"> Duration</span><span style="color:#E9E9E8">(minutes</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> 10</span><span style="color:#E9E9E8">))</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>That naming pays off in three places:</p>
+<ul>
+<li><strong>Watching:</strong> <code>watch('auth.*')</code> fires for every auth change and nothing else.</li>
+<li><strong>Expiry:</strong> everything under <code>cache.</code> can carry a TTL, while <code>settings.</code> never expires.</li>
+<li><strong>Encryption:</strong> it’s obvious at a glance which namespace should always be written with <code>encrypted: true</code>.</li>
+</ul>
+<p>Pick a convention early. Renaming keys later means migrating stored data. And keep secrets out of key names: keys are stored in plain text, even for encrypted values.</p>
+<h3 id="expiring-keys">Expiring keys</h3>
+<p>Any value can carry a time-to-live. A session token is the classic case. Say your backend issues a JWT and the session is allowed to live for 30 minutes. Store it encrypted, with the session timeout as its TTL:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#7F7F7E;font-style:italic">// After login: the token lives exactly as long as the session.</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span></span>
+<span class="line"><span style="color:#B3B3B2">  'auth.access_token'</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">  jwt</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">  encrypted</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> true</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">  ttl</span><span style="color:#9A9A99">:</span><span style="color:#FFFFFF"> const</span><span style="color:#DCDCDB"> Duration</span><span style="color:#E9E9E8">(minutes</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> 30</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>If you’d rather follow the token itself, compute the TTL from its <code>exp</code> claim, <code>ttl: expiresAt.difference(DateTime.now())</code>, so the stored copy and the token run out together.</p>
+<p>Reading it back needs no expiry check of its own. Once the 30 minutes are up, <code>get</code> returns <code>null</code>, exactly as if the key had never been set:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> token </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">get</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">String</span><span style="color:#E9E9E8">>(</span><span style="color:#B3B3B2">'auth.access_token'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">if</span><span style="color:#E9E9E8"> (token </span><span style="color:#9A9A99">==</span><span style="color:#D2D2D1"> null</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">  // Expired or never set: the session is over.</span></span>
+<span class="line"><span style="color:#E9E9E8">  router</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">go</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'/login'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Expiry works the way Redis does it, in two ways. <strong>Lazily:</strong> when you read an expired key, Rodinia treats it as missing, removes it, and publishes a <code>KeyExpired</code> event. <strong>Actively:</strong> <code>purgeExpired()</code> sweeps every expired key at once. Expired keys are also dropped when the log is replayed on startup and during compaction.</p>
+<p>That event means a screen can react to the session ending without polling:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">watch</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'auth.*'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">listen</span><span style="color:#E9E9E8">((event) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (event </span><span style="color:#9A9A99">is</span><span style="color:#DCDCDB"> StorageEvent_KeyExpired</span><span style="color:#E9E9E8">) router</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">go</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'/login'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">})</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>There’s no background timer, though. The event fires when something notices the key has expired: a read, a <code>purgeExpired()</code> call or the next startup. If you want the logout to happen when the user comes back to the app, call <code>store.purgeExpired()</code> when the app resumes.</p>
+<p>Under the hood, expiry is just an absolute timestamp, stored on the index entry and in the record’s <code>expires_at</code> field:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">impl</span><span style="color:#DCDCDB"> IndexEntry</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    pub</span><span style="color:#FFFFFF"> fn</span><span style="color:#FFFFFF"> is_expired</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">self</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> now_ms</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> u64</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        matches!</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">expires_at</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> Some</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">t</span><span style="color:#9A9A99">)</span><span style="color:#FFFFFF"> if</span><span style="color:#E9E9E8"> t </span><span style="color:#9A9A99">&#x3C;=</span><span style="color:#E9E9E8"> now_ms</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>Storing an absolute time instead of the original TTL matters. The record goes into the log as-is, so a token set with a 30-minute session still expires at the right moment after the app restarts, instead of getting a fresh 30 minutes. Killing and reopening the app can’t extend a session. (The flip side: it’s wall-clock time, so changing the device clock moves expiries too.) The Dart cache remembers the expiry as well, so a cached value expires on time without asking Rust.</p>
+<h3 id="counters-and-atomic-writes">Counters and atomic writes</h3>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> views </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">increment</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'profile.views'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> claimed </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">setIfAbsent</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'onboarding.started'</span><span style="color:#9A9A99">,</span><span style="color:#D2D2D1"> true</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>Both run under a single write lock, so the read-check-write sequence can’t interleave with another write. Without them, you’d read a value in Dart, change it, and write it back, with a window for another isolate to slip in.</p>
+<p>Here’s <code>increment</code> in Rust:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">pub</span><span style="color:#FFFFFF"> fn</span><span style="color:#FFFFFF"> increment</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">self</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> key</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> &#x26;</span><span style="color:#DCDCDB">str</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> delta</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> i64</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> ttl_ms</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Option</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">i64</span><span style="color:#9A9A99">>,</span><span style="color:#E9E9E8"> durable</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> Result</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">i64</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> StoreError</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#9A9A99"> (</span><span style="color:#E9E9E8">next</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> existed</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#FFFFFF"> mut</span><span style="color:#E9E9E8"> state </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">state</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">write</span><span style="color:#9A9A99">();</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#E9E9E8"> current </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> match</span><span style="color:#E9E9E8"> state</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">live</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#FFFFFF"> now_ms</span><span style="color:#9A9A99">())</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#DCDCDB">            Some</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">entry</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">                let</span><span style="color:#E9E9E8"> bytes </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> state</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">read</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">entry</span><span style="color:#9A9A99">)?;</span></span>
+<span class="line"><span style="color:#E9E9E8">                std</span><span style="color:#9A9A99">::</span><span style="color:#DCDCDB">str</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">from_utf8</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">bytes</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">                    .</span><span style="color:#FFFFFF">ok</span><span style="color:#9A9A99">()</span></span>
+<span class="line"><span style="color:#9A9A99">                    .</span><span style="color:#FFFFFF">and_then</span><span style="color:#9A9A99">(|</span><span style="color:#E9E9E8">text</span><span style="color:#9A9A99">|</span><span style="color:#E9E9E8"> text</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">parse</span><span style="color:#9A9A99">::&#x3C;</span><span style="color:#DCDCDB">i64</span><span style="color:#9A9A99">>().</span><span style="color:#FFFFFF">ok</span><span style="color:#9A9A99">())</span></span>
+<span class="line"><span style="color:#9A9A99">                    .</span><span style="color:#FFFFFF">ok_or_else</span><span style="color:#9A9A99">(||</span><span style="color:#E9E9E8"> StoreError</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">InvalidCounterValue</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">to_string</span><span style="color:#9A9A99">()))?</span></span>
+<span class="line"><span style="color:#9A9A99">            }</span></span>
+<span class="line"><span style="color:#DCDCDB">            None</span><span style="color:#9A9A99"> =></span><span style="color:#D2D2D1"> 0</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#9A9A99">        };</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#E9E9E8"> next </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> current</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">saturating_add</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">delta</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#E9E9E8"> existed </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> state</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">write_set</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> next</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">to_string</span><span style="color:#9A9A99">().</span><span style="color:#FFFFFF">as_bytes</span><span style="color:#9A9A99">(),</span><span style="color:#D2D2D1"> false</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#FFFFFF">                                      expires_at_from_ttl</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">ttl_ms</span><span style="color:#9A9A99">),</span><span style="color:#E9E9E8"> durable</span><span style="color:#9A9A99">)?;</span></span>
+<span class="line"><span style="color:#9A9A99">        (</span><span style="color:#E9E9E8">next</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> existed</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">    };</span></span>
+<span class="line"><span style="color:#E9E9E8">    self</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">publish_write</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">to_string</span><span style="color:#9A9A99">(),</span><span style="color:#E9E9E8"> existed</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#DCDCDB">    Ok</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">next</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>The write lock is taken <em>before</em> the current value is read, which is what makes it atomic. Counters are stored as decimal text, the same way Redis stores them, so <code>get&#x3C;String>('profile.views')</code> returns <code>"42"</code>. And <code>saturating_add</code> means a counter that hits <code>i64::MAX</code> stops there instead of wrapping around to a negative number.</p>
+<h3 id="lists">Lists</h3>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">listPush</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'recent_searches'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'flutter ffi'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">listPush</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'recent_searches'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'rust wal'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> searches </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">listGet</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">String</span><span style="color:#E9E9E8">>(</span><span style="color:#B3B3B2">'recent_searches'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">deleteFromList</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'recent_searches'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'rust wal'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>The whole list is stored as one value. Removing the last item deletes the key, just like Redis does with an empty list.</p>
+<p>In Rust, a list is a <code>Vec&#x3C;Vec&#x3C;u8>></code> serialized with bincode, and <code>list_push</code> is a read-modify-write under one lock:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">let</span><span style="color:#FFFFFF"> mut</span><span style="color:#E9E9E8"> list </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> match</span><span style="color:#E9E9E8"> live </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#DCDCDB">    Some</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">entry</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#E9E9E8"> bytes </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">decode_value</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> state</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">read</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">entry</span><span style="color:#9A9A99">)?,</span><span style="color:#E9E9E8"> entry</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">encrypted</span><span style="color:#9A9A99">)?;</span></span>
+<span class="line"><span style="color:#FFFFFF">        decode_list</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#9A9A99"> &#x26;</span><span style="color:#E9E9E8">bytes</span><span style="color:#9A9A99">)?</span><span style="color:#7F7F7E;font-style:italic">   // errors if the key holds a non-list</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#DCDCDB">    None</span><span style="color:#9A9A99"> =></span><span style="color:#DCDCDB"> Vec</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">new</span><span style="color:#9A9A99">(),</span></span>
+<span class="line"><span style="color:#9A9A99">};</span></span>
+<span class="line"><span style="color:#E9E9E8">list</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">push</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">item</span><span style="color:#9A9A99">);</span></span></code></pre>
+<p>Pushing to a key that holds a plain string is normally rejected with a serialization error instead of being overwritten, a lighter version of Redis’s <code>WRONGTYPE</code>. If you don’t pass a new TTL, the list keeps its existing expiry.</p>
+<p>Because the whole list is rewritten on every push, lists are best kept short: recent searches, a notification queue, a handful of IDs.</p>
+<h2 id="encryption-only-where-you-need-it">Encryption, only where you need it</h2>
+<p>Secure Storage encrypts everything, so you pay the cryptographic cost on every read. Hive encrypts a whole box with AES-256-CBC, so you end up splitting secrets and settings into separate boxes. Rodinia flips that: encryption is a per-value flag, in one store.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> key </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> RodiniaStore</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">generateEncryptionKey</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">setEncryptionKey</span><span style="color:#E9E9E8">(key)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'auth.refresh_token'</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> token</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> encrypted</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> true</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">set</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'theme'</span><span style="color:#9A9A99">,</span><span style="color:#B3B3B2"> 'dark'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic"> // plain, no crypto cost</span></span></code></pre>
+<p>Encrypted values use <strong>AES-256-GCM</strong> in the Rust core. Each stored value is laid out as:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>[version: 1 byte][nonce: 12 bytes][ciphertext][auth tag: 16 bytes]</span></span></code></pre>
+<h3 id="build-the-cipher-once-not-on-every-write">Build the cipher once, not on every write</h3>
+<p>The first version built a fresh <code>Aes256Gcm</code> from the raw key bytes inside every <code>encrypt</code> and <code>decrypt</code> call. Building the cipher means expanding the 256-bit key into AES’s round keys, which is real work to repeat for a 16-byte value.</p>
+<p>Now the cipher is built exactly once, when you call <code>setEncryptionKey</code>, and stored next to the key:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">struct</span><span style="color:#DCDCDB"> Keyring</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#E9E9E8">    key</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> EncryptionKey</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">    cipher</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Cipher</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">pub</span><span style="color:#FFFFFF"> fn</span><span style="color:#FFFFFF"> set_encryption_key</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">self</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> key</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Vec</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">>)</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> Result</span><span style="color:#9A9A99">&#x3C;(),</span><span style="color:#DCDCDB"> StoreError</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#E9E9E8"> key</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">len</span><span style="color:#9A9A99">()</span><span style="color:#9A9A99"> !=</span><span style="color:#E9E9E8"> crypto</span><span style="color:#9A9A99">::</span><span style="color:#D2D2D1">KEY_LEN</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        return</span><span style="color:#DCDCDB"> Err</span><span style="color:#9A9A99">(</span><span style="color:#DCDCDB">StoreError</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">InvalidKeyLength</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">len</span><span style="color:#9A9A99">()));</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> key </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> Zeroizing</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">new</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">);</span><span style="color:#7F7F7E;font-style:italic">           // wiped when it goes out of scope</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#FFFFFF"> mut</span><span style="color:#E9E9E8"> bytes </span><span style="color:#9A9A99">=</span><span style="color:#9A9A99"> [</span><span style="color:#D2D2D1">0</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">;</span><span style="color:#E9E9E8"> crypto</span><span style="color:#9A9A99">::</span><span style="color:#D2D2D1">KEY_LEN</span><span style="color:#9A9A99">];</span></span>
+<span class="line"><span style="color:#E9E9E8">    bytes</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">copy_from_slice</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> key </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> EncryptionKey</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">from_bytes</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">bytes</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> cipher </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> Cipher</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">new</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">);</span><span style="color:#7F7F7E;font-style:italic">           // key schedule computed once</span></span>
+<span class="line"><span style="color:#9A9A99">    *</span><span style="color:#E9E9E8">self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">keyring</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">write</span><span style="color:#9A9A99">()</span><span style="color:#9A9A99"> =</span><span style="color:#DCDCDB"> Some</span><span style="color:#9A9A99">(</span><span style="color:#DCDCDB">Keyring</span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> key</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> cipher </span><span style="color:#9A9A99">});</span></span>
+<span class="line"><span style="color:#E9E9E8">    self</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">bump_generation</span><span style="color:#9A9A99">();</span></span>
+<span class="line"><span style="color:#DCDCDB">    Ok</span><span style="color:#9A9A99">(())</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p><code>Cipher</code> is a thin wrapper that owns the prepared <code>Aes256Gcm</code> and reuses it for every value:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">pub</span><span style="color:#FFFFFF"> struct</span><span style="color:#DCDCDB"> Cipher</span><span style="color:#9A9A99">(</span><span style="color:#DCDCDB">Aes256Gcm</span><span style="color:#9A9A99">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">impl</span><span style="color:#DCDCDB"> Cipher</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    pub</span><span style="color:#FFFFFF"> fn</span><span style="color:#FFFFFF"> encrypt</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">self</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> database_key</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> &#x26;[</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">],</span><span style="color:#E9E9E8"> plaintext</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> &#x26;[</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">])</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> Result</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">Vec</span><span style="color:#9A9A99">&#x3C;</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">>,</span><span style="color:#DCDCDB"> StoreError</span><span style="color:#9A9A99">></span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">        // A fresh nonce for every encryption.</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#FFFFFF"> mut</span><span style="color:#E9E9E8"> nonce_bytes </span><span style="color:#9A9A99">=</span><span style="color:#9A9A99"> [</span><span style="color:#D2D2D1">0</span><span style="color:#DCDCDB">u8</span><span style="color:#9A9A99">;</span><span style="color:#D2D2D1"> NONCE_LEN</span><span style="color:#9A9A99">];</span></span>
+<span class="line"><span style="color:#DCDCDB">        OsRng</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">fill_bytes</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#FFFFFF">mut</span><span style="color:#E9E9E8"> nonce_bytes</span><span style="color:#9A9A99">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">        // The key name is authenticated, not encrypted.</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#E9E9E8"> ciphertext </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#D2D2D1">0</span></span>
+<span class="line"><span style="color:#9A9A99">            .</span><span style="color:#FFFFFF">encrypt</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">Nonce</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">from_slice</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">nonce_bytes</span><span style="color:#9A9A99">),</span><span style="color:#DCDCDB"> Payload</span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> msg</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> plaintext</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> aad</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> database_key </span><span style="color:#9A9A99">})</span></span>
+<span class="line"><span style="color:#9A9A99">            .</span><span style="color:#FFFFFF">map_err</span><span style="color:#9A9A99">(|</span><span style="color:#E9E9E8">_</span><span style="color:#9A9A99">|</span><span style="color:#E9E9E8"> StoreError</span><span style="color:#9A9A99">::</span><span style="color:#DCDCDB">Encryption</span><span style="color:#9A9A99">)?;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#FFFFFF"> mut</span><span style="color:#E9E9E8"> output </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> Vec</span><span style="color:#9A9A99">::</span><span style="color:#FFFFFF">with_capacity</span><span style="color:#9A9A99">(</span><span style="color:#D2D2D1">1</span><span style="color:#9A9A99"> +</span><span style="color:#D2D2D1"> NONCE_LEN</span><span style="color:#9A9A99"> +</span><span style="color:#E9E9E8"> ciphertext</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">len</span><span style="color:#9A9A99">());</span></span>
+<span class="line"><span style="color:#E9E9E8">        output</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">push</span><span style="color:#9A9A99">(</span><span style="color:#D2D2D1">FORMAT_VERSION</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#E9E9E8">        output</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">extend_from_slice</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">nonce_bytes</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#E9E9E8">        output</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">extend_from_slice</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">ciphertext</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#DCDCDB">        Ok</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">output</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>The keyring sits behind its own <code>RwLock</code>, separate from the state lock, so encrypting and decrypting never wait on a writer holding the index. And because the output format didn’t change, values encrypted by the old code still decrypt with the new cipher; there’s a test with a fixed ciphertext to prove it.</p>
+<p>On the Dart side, the read cache does the rest. Encrypted values are cached <strong>decrypted</strong>, so a repeated read of an encrypted key costs the same as a plain one: no FFI call and no AES at all. To keep that safe, <code>setEncryptionKey</code> and <code>lock()</code> drop every encrypted entry from every cache, so a cached plaintext can never outlive the key that unlocked it.</p>
+<p><code>decrypt</code> reverses <code>encrypt</code>: check the version byte, split off the 12-byte nonce, and hand the rest to AES-GCM with the same key name as associated data. If a single bit of the stored bytes changed, or the key name doesn’t match, the authentication tag check fails and you get an error instead of corrupted plaintext.</p>
+<p>The nonce comes from <code>OsRng</code>, the operating system’s secure random source. With AES-GCM, reusing a nonce under the same key breaks its security, so this is the one line that must never be “optimized” into a counter or a cheaper RNG.</p>
+<p>A few details matter here:</p>
+<ul>
+<li><strong>A fresh random nonce for every write.</strong> Writing the same value twice produces two different ciphertexts.</li>
+<li><strong>The key name is bound to the value.</strong> It’s passed as GCM’s associated data, so it’s authenticated but not encrypted. If someone tampers with the log and moves an encrypted value under a different key, decryption fails instead of returning the wrong data.</li>
+<li><strong>A version byte.</strong> The format can change later without breaking existing data.</li>
+<li><strong>Zeroized input.</strong> The key bytes passed in from Dart are wiped from memory once they’re copied into the store.</li>
+</ul>
+<p>And what it doesn’t protect: key names, expiry times and the encrypted flag are plain text in the log; the key and its prepared cipher stay in process memory while set; and decrypted values in the Dart cache are ordinary Dart objects until they’re evicted, dropped by <code>lock()</code>, or garbage-collected.</p>
+<h3 id="where-does-the-key-live">Where does the key live?</h3>
+<p>Rodinia holds the encryption key in memory only. It never writes it to the log, because a key stored next to the data it protects protects nothing.</p>
+<p>That’s where the two libraries work well together. Generate the key once, keep that single key in <code>flutter_secure_storage</code> (Keystore or Keychain), and hand it to Rodinia on startup:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">const</span><span style="color:#E9E9E8"> secure </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> FlutterSecureStorage</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">var</span><span style="color:#E9E9E8"> encoded </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#E9E9E8"> secure</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">read</span><span style="color:#E9E9E8">(key</span><span style="color:#9A9A99">:</span><span style="color:#B3B3B2"> 'rodinia_key'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">if</span><span style="color:#E9E9E8"> (encoded </span><span style="color:#9A9A99">==</span><span style="color:#D2D2D1"> null</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#E9E9E8">  encoded </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> base64Encode</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">RodiniaStore</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">generateEncryptionKey</span><span style="color:#E9E9E8">())</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  await</span><span style="color:#E9E9E8"> secure</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">write</span><span style="color:#E9E9E8">(key</span><span style="color:#9A9A99">:</span><span style="color:#B3B3B2"> 'rodinia_key'</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> encoded)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span>
+<span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">setEncryptionKey</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">base64Decode</span><span style="color:#E9E9E8">(encoded))</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>You pay the platform’s secure-storage cost once per launch, for one key. Every encrypted read after that is either a cache hit or a fast in-process AES decrypt.</p>
+<h2 id="reactive-storage-with-watch-pubsub-alike">Reactive storage with watch() (Pub/Sub alike)</h2>
+<p>SharedPreferences and Secure Storage don’t tell you when a value changes; you re-read and hope. Hive’s <code>box.watch(key: ...)</code> gets closer, but it watches one box, by exact key. Rodinia watches by pattern across the whole store. Rodinia publishes an event for every change, and Dart receives them as a <code>Stream</code>:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#E9E9E8">store</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">watch</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'auth.*'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">listen</span><span style="color:#E9E9E8">((event) {</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">  // KeyCreated,</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">  // KeyUpdated,</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">  // KeyDeleted,</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">  // KeyExpired,</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">  // StorageCleared</span></span>
+<span class="line"><span style="color:#FFFFFF">  print</span><span style="color:#E9E9E8">(event)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">})</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>Patterns work like Redis’s <code>PSUBSCRIBE</code>:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Pattern</th><th>Matches</th></tr></thead><tbody><tr><td><code>*</code></td><td>Every key (the default)</td></tr><tr><td><code>auth.*</code></td><td><code>auth</code> and anything under it, like <code>auth.token</code>, but not <code>authentication</code></td></tr><tr><td><code>user_*</code></td><td>Any key starting with <code>user_</code></td></tr><tr><td><code>theme</code></td><td>Exactly <code>theme</code></td></tr></tbody></table>
+<p>A <code>StorageCleared</code> event has no key, so it goes to every subscriber.</p>
+<h3 id="how-matching-and-fan-out-work">How matching and fan-out work</h3>
+<p>The matcher is a dozen lines:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">fn</span><span style="color:#FFFFFF"> pattern_matches</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">pattern</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> &#x26;</span><span style="color:#DCDCDB">str</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> topic</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> &#x26;</span><span style="color:#DCDCDB">str</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> -></span><span style="color:#DCDCDB"> bool</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#E9E9E8"> pattern </span><span style="color:#9A9A99">==</span><span style="color:#9A9A99"> "</span><span style="color:#B3B3B2">*</span><span style="color:#9A9A99">"</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        return</span><span style="color:#D2D2D1"> true</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#FFFFFF"> let</span><span style="color:#DCDCDB"> Some</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">prefix</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =</span><span style="color:#E9E9E8"> pattern</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">strip_suffix</span><span style="color:#9A9A99">(</span><span style="color:#9A9A99">"</span><span style="color:#B3B3B2">.*</span><span style="color:#9A9A99">"</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        return</span><span style="color:#E9E9E8"> topic </span><span style="color:#9A9A99">==</span><span style="color:#E9E9E8"> prefix </span><span style="color:#9A9A99">||</span><span style="color:#E9E9E8"> topic</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">starts_with</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#FFFFFF">format!</span><span style="color:#9A9A99">(</span><span style="color:#9A9A99">"{</span><span style="color:#B3B3B2">prefix</span><span style="color:#9A9A99">}</span><span style="color:#B3B3B2">.</span><span style="color:#9A9A99">"</span><span style="color:#9A9A99">));</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#FFFFFF"> let</span><span style="color:#DCDCDB"> Some</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">prefix</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =</span><span style="color:#E9E9E8"> pattern</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">strip_suffix</span><span style="color:#9A9A99">(</span><span style="color:#9A9A99">'</span><span style="color:#B3B3B2">*</span><span style="color:#9A9A99">'</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        return</span><span style="color:#E9E9E8"> topic</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">starts_with</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">prefix</span><span style="color:#9A9A99">);</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">    pattern </span><span style="color:#9A9A99">==</span><span style="color:#E9E9E8"> topic</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>The <code>.*</code> case checks for the dot on purpose. A plain prefix check would let <code>auth.*</code> match <code>authentication</code>, which is almost never what you want.</p>
+<p>Each <code>watch()</code> call registers a subscriber on the Rust side: a pattern plus a <code>StreamSink</code>, flutter_rust_bridge’s handle for pushing values into a Dart <code>Stream</code>. Publishing walks the list:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="rust"><code><span class="line"><span style="color:#FFFFFF">pub</span><span style="color:#FFFFFF"> fn</span><span style="color:#FFFFFF"> publish</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">self</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> event</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> StorageEvent</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#FFFFFF"> mut</span><span style="color:#E9E9E8"> subscribers </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> self</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">subscribers</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">lock</span><span style="color:#9A9A99">();</span></span>
+<span class="line"><span style="color:#E9E9E8">    subscribers</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">retain</span><span style="color:#9A9A99">(|</span><span style="color:#E9E9E8">subscriber</span><span style="color:#9A9A99">|</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#E9E9E8"> matches </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> match</span><span style="color:#E9E9E8"> event</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">topic</span><span style="color:#9A9A99">()</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#DCDCDB">            Some</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">topic</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> =></span><span style="color:#FFFFFF"> pattern_matches</span><span style="color:#9A9A99">(&#x26;</span><span style="color:#E9E9E8">subscriber</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">pattern</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> topic</span><span style="color:#9A9A99">),</span></span>
+<span class="line"><span style="color:#DCDCDB">            None</span><span style="color:#9A9A99"> =></span><span style="color:#D2D2D1"> true</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#9A9A99">        };</span></span>
+<span class="line"><span style="color:#FFFFFF">        if</span><span style="color:#E9E9E8"> matches </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#E9E9E8">            subscriber</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">sink</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">add</span><span style="color:#9A9A99">(</span><span style="color:#E9E9E8">event</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">clone</span><span style="color:#9A9A99">()).</span><span style="color:#FFFFFF">is_ok</span><span style="color:#9A9A99">()</span></span>
+<span class="line"><span style="color:#9A9A99">        }</span><span style="color:#FFFFFF"> else</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#D2D2D1">            true</span></span>
+<span class="line"><span style="color:#9A9A99">        }</span></span>
+<span class="line"><span style="color:#9A9A99">    });</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p><code>retain</code> does double duty. It delivers the event, and if <code>sink.add</code> fails because the Dart stream was cancelled, it returns <code>false</code> and the subscriber is dropped in the same pass. No separate unsubscribe call is needed, and the subscriber list doesn’t grow forever.</p>
+<p>This makes Rodinia a natural source of truth for app state. Log the user out from anywhere by deleting <code>auth.token</code>, and every screen watching <code>auth.*</code> hears about it.</p>
+<h2 id="benchmarks">Benchmarks</h2>
+<p>Claims about speed are cheap, so I measured. The benchmark app in the repo runs every store from Dart, on a real device, in a profile build:</p>
+<ul>
+<li><strong>Device:</strong> Samsung Galaxy S10e, Flutter 3.47.9, profile mode, one full run on 2026-11-14.</li>
+<li><strong>Stores:</strong> Rodinia with its defaults (8 MiB cache, preload on), Rodinia with <code>cacheBytes: 0</code>, <code>hive_ce</code>, <code>shared_preferences</code> (<code>SharedPreferencesWithCache</code>), <code>sqflite</code> (one <code>kv</code> table), <code>get_storage</code>, and <code>flutter_secure_storage</code>.</li>
+<li><strong>Method:</strong> 500 keys per scenario (100 for <code>flutter_secure_storage</code>, whose Keystore round-trips take milliseconds), one warm-up round and three measured rounds, median reported. Synchronous APIs are timed without an <code>await</code>; asynchronous ones are awaited per operation, as an app would. Stores that write to disk in the background (GetStorage) are made to finish that work inside the timer.</li>
+</ul>
+<p>sqflite joins the four from the overview because it’s the other package people reach for. It’s a full SQLite database, used here as a single key-value table.</p>
+<h3 id="plain-storage-500-keys">Plain storage, 500 keys</h3>
+<p>Median µs per operation, lower is better.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th align="right">rodinia</th><th align="right">rodinia (no cache)</th><th align="right">Hive</th><th align="right">shared_prefs</th><th align="right">sqflite</th><th align="right">get_storage</th></tr></thead><tbody><tr><td>write 16 B</td><td align="right">8.03</td><td align="right"><strong>5.12</strong></td><td align="right">116</td><td align="right">7,702</td><td align="right">13,489</td><td align="right">1,587</td></tr><tr><td>read 16 B</td><td align="right"><strong>0.39</strong></td><td align="right">3.19</td><td align="right">0.99</td><td align="right">0.43</td><td align="right">2,836</td><td align="right">0.67</td></tr><tr><td>write 1 KiB</td><td align="right">48.9</td><td align="right"><strong>47.5</strong></td><td align="right">112</td><td align="right">20,545</td><td align="right">14,426</td><td align="right">16,118</td></tr><tr><td>read 1 KiB</td><td align="right"><strong>0.67</strong></td><td align="right">11.7</td><td align="right">0.86</td><td align="right">0.75</td><td align="right">2,597</td><td align="right">0.69</td></tr><tr><td>delete</td><td align="right">7.29</td><td align="right"><strong>5.70</strong></td><td align="right">124</td><td align="right">10,261</td><td align="right">13,262</td><td align="right">906</td></tr><tr><td>read all</td><td align="right">77.9</td><td align="right">670</td><td align="right"><strong>53.2</strong></td><td align="right">192</td><td align="right">6,376</td><td align="right">75.4</td></tr></tbody></table>
+<p>The same numbers, one operation at a time, on a log scale:</p>
+<p><img src="/writing/rodinia/rodinia-bench-plain.gif" alt="Animated ranking of the six stores for each plain-storage operation on a log scale" loading="lazy" decoding="async" width="936" height="436"></p>
+<h3 id="encrypted-storage-500-keys-flutter_secure_storage-100">Encrypted storage, 500 keys (flutter_secure_storage: 100)</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th align="right">rodinia (AES-GCM)</th><th align="right">Hive (AES-CBC)</th><th align="right">flutter_secure_storage</th></tr></thead><tbody><tr><td>write 16 B</td><td align="right"><strong>6.85</strong></td><td align="right">115</td><td align="right">2,464</td></tr><tr><td>read 16 B</td><td align="right"><strong>0.27</strong></td><td align="right">0.85</td><td align="right">1,885</td></tr><tr><td>write 1 KiB</td><td align="right"><strong>76.0</strong></td><td align="right">237</td><td align="right">1,397</td></tr><tr><td>read 1 KiB</td><td align="right"><strong>0.87</strong></td><td align="right">0.89</td><td align="right">1,928</td></tr><tr><td>delete</td><td align="right"><strong>5.79</strong></td><td align="right">129</td><td align="right">1,448</td></tr><tr><td>read all</td><td align="right">78.8</td><td align="right"><strong>55.5</strong></td><td align="right">17,356</td></tr></tbody></table>
+<p><img src="/writing/rodinia/rodinia-bench-enc.gif" alt="Animated ranking of Rodinia, Hive and flutter_secure_storage for each encrypted operation on a log scale" loading="lazy" decoding="async" width="936" height="316"></p>
+<h3 id="cold-start-1000--1-kib-already-on-disk-fresh-process-per-store">Cold start: 1,000 × 1 KiB already on disk, fresh process per store</h3>
+<p>One sample per store. <em>Ready</em> is when background loading after <code>open</code> has finished; only Rodinia loads in the background (its preload), so for the others it equals <em>open</em>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th align="right">rodinia</th><th align="right">Hive</th><th align="right">shared_prefs</th><th align="right">sqflite</th><th align="right">get_storage</th><th align="right">secure_storage</th></tr></thead><tbody><tr><td>open (ms)</td><td align="right">7.8</td><td align="right">48.5</td><td align="right">455</td><td align="right">13.1</td><td align="right">17.2</td><td align="right"><strong>0.02</strong></td></tr><tr><td>ready (ms)</td><td align="right">39.1</td><td align="right">48.5</td><td align="right">455</td><td align="right">13.1</td><td align="right">17.2</td><td align="right"><strong>0.03</strong></td></tr><tr><td>first read (µs)</td><td align="right">33</td><td align="right"><strong>14</strong></td><td align="right">20</td><td align="right">1,536</td><td align="right">19</td><td align="right">110,738</td></tr><tr><td>read every key (ms)</td><td align="right">6.2</td><td align="right">2.4</td><td align="right"><strong>0.64</strong></td><td align="right">1,173</td><td align="right">1.3</td><td align="right">1,081</td></tr><tr><td>memory growth (MiB)</td><td align="right">16.1</td><td align="right">10.4</td><td align="right">18.3</td><td align="right">25.5</td><td align="right"><strong>8.2</strong></td><td align="right">18.1</td></tr></tbody></table>
+<p><img src="/writing/rodinia/rodinia-bench-cold.gif" alt="Animated ranking of the six stores for each cold-start metric: open, ready, first read, read every key and memory growth" loading="lazy" decoding="async" width="936" height="436"></p>
+<h3 id="what-the-numbers-say">What the numbers say</h3>
+<p><strong>The cache is what makes reads fast.</strong> Compare the first two columns. Without the cache, a 16-byte read costs 3.19 µs and a 1 KiB read 11.7 µs: an FFI call, a lock, a <code>pread</code>, a copy and a decode. With the cache, the same reads cost 0.39 µs and 0.67 µs, 8× and 17× faster, and the fastest single reads in the table. <code>read all</code> drops from 670 µs to 78 µs, because a complete cache answers it without calling Rust at all.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>+------------------- [ READS ] --------------------+</span></span>
+<span class="line"><span>|                                                  |</span></span>
+<span class="line"><span>|             no cache µs     cache µs             |</span></span>
+<span class="line"><span>| read 16 B           3.2  →       0.4             |</span></span>
+<span class="line"><span>| read 1 KiB         11.7  →       0.7             |</span></span>
+<span class="line"><span>| read all            670  →      77.9             |</span></span>
+<span class="line"><span>|                                                  |</span></span>
+<span class="line"><span>+--------------------------------------------------+</span></span></code></pre>
+<p>Put next to the other stores, cached Rodinia has the fastest 16-byte read of all. Without the cache it falls to last of these, and sqflite is left off because at 2,836 µs it wouldn’t fit on the scale.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>+------------------ [ READ 16 B ] ------------------+</span></span>
+<span class="line"><span>|                                                   |</span></span>
+<span class="line"><span>| rodinia           [==------------------]  0.39 µs |</span></span>
+<span class="line"><span>| shared_prefs      [===-----------------]  0.43 µs |</span></span>
+<span class="line"><span>| get_storage       [====----------------]  0.67 µs |</span></span>
+<span class="line"><span>| hive              [======--------------]  0.99 µs |</span></span>
+<span class="line"><span>| rodinia no cache  [====================]  3.19 µs |</span></span>
+<span class="line"><span>|                                                   |</span></span>
+<span class="line"><span>+---------------------------------------------------+</span></span></code></pre>
+<p><strong>Writes stay fast, and the cache costs a little.</strong> Rodinia is the fastest store at every write and delete, plain and encrypted. On 16-byte writes it’s about 15× ahead of Hive, and two to three orders of magnitude ahead of the stores that rewrite a file or commit a transaction per write (shared_preferences, sqflite, get_storage). But notice that the no-cache column wins the plain writes: keeping the cache coherent costs about 1–3 µs per write. That’s the price of the read numbers, and I think it’s a good trade for a settings-style workload where reads far outnumber writes.</p>
+<p><strong>Encryption barely shows.</strong> A 16-byte encrypted write costs about the same as a plain one, partly because the cipher is now built once instead of per write. (The encrypted write is actually <em>lower</em> than the plain one in this run; at this scale, a microsecond or so of difference is noise.) Encrypted reads are cache hits on decrypted values, which is why they’re as fast as plain reads, and why flutter_secure_storage, at almost 2 ms per read, isn’t really in the same race.</p>
+<p><strong>Where Rodinia doesn’t win.</strong></p>
+<ul>
+<li><strong>Read all:</strong> Hive is ahead, 53 µs against 78 µs. GetStorage is level with Rodinia.</li>
+<li><strong>Cold start, first read and read every key:</strong> Rodinia’s <code>open</code> returns in 8 ms and its preload finishes at 39 ms, faster than Hive’s 48 ms but slower than sqflite and GetStorage. After that, reading every key once takes 6.2 ms, against 0.6–2.4 ms for the stores that keep decoded strings in memory. The preload caches bytes, so each value is UTF-8 decoded on its first <code>get</code>; that decode is where most of the gap comes from.</li>
+<li><strong>Memory:</strong> Rodinia’s process grew 16.1 MiB with 1,000 × 1 KiB values loaded. That’s less than shared_preferences, flutter_secure_storage and sqflite, but about twice GetStorage’s 8.2 MiB and more than Hive’s 10.4 MiB. The cache and preload are that cost. Rust only keeps the index, so the memory is spent where the speed comes from, and <code>preload: false</code> or a smaller <code>cacheBytes</code> trades it back.</li>
+</ul>
+<p><strong>Read these fairly.</strong> The stores don’t promise the same durability: sqflite commits a journaled transaction per write, while Rodinia and Hive flush without <code>fsync</code> (Rodinia’s <code>durable: true</code> writes take a few milliseconds, and aren’t in these tables). shared_preferences and flutter_secure_storage open lazily, so part of their load cost lands on the first read; compare open and first read together. And cold-start numbers are single samples: Hive’s open took 24 ms in an earlier run and 48 ms in this one, so treat differences under about 2× in that table as noise.</p>
+<h2 id="rodinia-vs-the-rest">Rodinia vs the rest</h2>
+<p>Here’s how they compare on features.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Property</th><th>SharedPreferences</th><th>Secure Storage</th><th>GetStorage</th><th>Hive</th><th>Rodinia</th></tr></thead><tbody><tr><td>Primary purpose</td><td>Simple preferences</td><td>Sensitive data</td><td>Lightweight state</td><td>Local objects and app data</td><td>App state, cache and sensitive values</td></tr><tr><td>Implementation</td><td>Native platform storage</td><td>Native secure storage</td><td>Pure Dart</td><td>Pure Dart, append-only box file</td><td>Rust core over sync FFI, Dart read cache</td></tr><tr><td>Platform channels</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr><tr><td>Synchronous reads</td><td>Cached APIs only</td><td>No</td><td>Yes</td><td>Yes (regular boxes)</td><td>Yes</td></tr><tr><td>Synchronous writes</td><td>No</td><td>No</td><td>Memory only, disk later</td><td>Memory now, disk write is a <code>Future</code></td><td>Yes, logged before returning</td></tr><tr><td>Shared across isolates and engines</td><td>Separate caches</td><td>Reads through platform</td><td>Separate instances</td><td>Via <code>IsolatedHive</code> (slower)</td><td>One store per process, coherent caches</td></tr><tr><td>Survives an app kill right after a write</td><td>Platform-managed</td><td>Platform-managed</td><td>Not guaranteed</td><td>If the write was awaited</td><td>Yes</td></tr><tr><td>Survives power loss</td><td>Platform-managed</td><td>Platform-managed</td><td>Not guaranteed</td><td>Not guaranteed</td><td>With <code>durable: true</code></td></tr><tr><td>Encryption</td><td>Not intended for it</td><td>Always</td><td>Not built in</td><td>Per box, AES-256-CBC</td><td>Per value, AES-256-GCM</td></tr><tr><td>Expiring keys (TTL)</td><td>No</td><td>No</td><td>No</td><td>No</td><td>Yes</td></tr><tr><td>Atomic counters and set-if-absent</td><td>No</td><td>No</td><td>No</td><td>No</td><td>Yes</td></tr><tr><td>Change events</td><td>No</td><td>No</td><td>Listen to a box</td><td><code>box.watch()</code>, per box or key</td><td>Pattern subscriptions</td></tr><tr><td>Indexing</td><td>No</td><td>No</td><td>No</td><td>Keys in memory; lazy boxes read on demand</td><td>Primary-key index into the log</td></tr><tr><td>Transactions</td><td>No</td><td>No</td><td>No</td><td>No</td><td>Single-key atomic ops only</td></tr></tbody></table>
+<p>Rodinia isn’t trying to be SQLite. Its index is a primary-key index, key to file offset; there are no secondary indexes, no queries by value and no multi-key transactions. It sits in the space those libraries share, small key-value data, and tries to remove the trade-offs that space has been living with.</p>
+<h2 id="rodinias-own-trade-offs">Rodinia’s own trade-offs</h2>
+<p>I started this post by saying trade-offs can’t be avoided. Rodinia doesn’t escape that rule. It picks different trade-offs, and it’s worth being exact about which ones, because each is right for some apps and wrong for others.</p>
+<h3 id="the-big-one-memory-for-read-speed">The big one: memory for read speed</h3>
+<p>This is the trade the whole design is built around. The index on its own makes Rodinia small: Rust holds one small entry per key and leaves the values on disk. The cache on top of it is what makes Rodinia fast, and the cache is paid for in RAM.</p>
+<p>Here’s what that buys and what it costs, from the same benchmark run:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>+------------------- [ CACHE ] --------------------+</span></span>
+<span class="line"><span>|                                                  |</span></span>
+<span class="line"><span>|               |     default | cacheBytes: 0      |</span></span>
+<span class="line"><span>| --------------+-------------+--------------      |</span></span>
+<span class="line"><span>| read 16 B     |     0.39 µs |       3.19 µs      |</span></span>
+<span class="line"><span>| read 1 KiB    |     0.67 µs |       11.7 µs      |</span></span>
+<span class="line"><span>| read all      |     77.9 µs |        670 µs      |</span></span>
+<span class="line"><span>| write 16 B    |     8.03 µs |       5.12 µs      |</span></span>
+<span class="line"><span>| delete        |     7.29 µs |       5.70 µs      |</span></span>
+<span class="line"><span>| values in ram | up to 8 MiB |          none      |</span></span>
+<span class="line"><span>|                                                  |</span></span>
+<span class="line"><span>+--------------------------------------------------+</span></span></code></pre>
+<p><strong>What you get:</strong> reads 8–17× faster than going to Rust each time, and <code>getAll()</code> almost 9× faster, because a complete cache answers it without leaving Dart.</p>
+<p><strong>What you pay, three ways:</strong></p>
+<ul>
+<li><strong>RAM, up front.</strong> Each handle may hold up to <code>cacheBytes</code> of values, 8 MiB by default, and the preload fills that budget as soon as the store opens. In the cold-start test, the process grew 16.1 MiB with 1,000 × 1 KiB values loaded. GetStorage grew 8.2 MiB and Hive 10.4 MiB. That figure also includes loading the native library and the bridge, but the cache is the part you control. The budget is per handle, so two handles can mean two caches.</li>
+<li><strong>A little time on every write.</strong> Keeping the cache coherent means reading the change counter before and after each call and updating the cache entry. That adds 1–3 µs per write or delete. Rodinia is still the fastest writer in every row of the benchmark, but the no-cache build is faster still.</li>
+<li><strong>Coarse invalidation.</strong> When another handle or isolate writes, a handle can’t tell which key changed, only <em>that</em> something changed. So it drops its whole cache and refills it read by read. In an app where one isolate writes constantly while another reads, the reader’s cache keeps getting emptied, and you pay for the cache without getting much back.</li>
+</ul>
+<p><strong>When it’s the right trade:</strong> the usual app-storage workload. Settings, tokens, feature flags, a cached profile: small values, read on every screen and written rarely, from one main isolate. Reads far outnumber writes, so a few microseconds on each write buys back much more on reads.</p>
+<p><strong>When to change it:</strong></p>
+<ul>
+<li><strong>Memory-tight devices, or a large store you mostly don’t read:</strong> lower <code>cacheBytes</code> so only the hot keys stay cached.</li>
+<li><strong>Cold-start memory matters more than first-read speed:</strong> <code>RodiniaStore.open(path, preload: false)</code> fills the cache only as you read.</li>
+<li><strong>Write-heavy, or written from several isolates at once (logging, sync queues):</strong> <code>cacheBytes: 0</code>. Every read goes to Rust (3–12 µs), writes are fastest, and Rust keeps only the index.</li>
+</ul>
+<p>Switching between the two settings shows which rows move and which way:</p>
+<p><img src="/writing/rodinia/rodinia-trade.gif" alt="The cache trade-off: bars and numbers switching between cacheBytes: 0 and the default cache for reads, writes, deletes and memory" loading="lazy" decoding="async" width="970" height="358"></p>
+<h3 id="durability-for-latency">Durability for latency</h3>
+<p>A default write is handed to the operating system before <code>set</code> returns. That survives the app crashing or being killed, and costs about 5–8 µs. It doesn’t survive a power cut or an OS crash: the most recent writes can be lost, though never half-written, because replay cuts the log back to the last complete record. <code>durable: true</code> closes that gap with an <code>fdatasync</code>, at a cost of a few milliseconds per write, hundreds of times slower.</p>
+<p>Rodinia makes you choose per write instead of per store. Use <code>durable: true</code> for writes you can’t afford to lose, like a payment state or the last step of onboarding. Leave it off for everything else.</p>
+<h3 id="synchronous-calls-for-a-blocked-thread">Synchronous calls for a blocked thread</h3>
+<p>Synchronous <code>get</code> and <code>set</code> are the reason you never await a theme setting. They also mean every call runs on the isolate that made it. For small values that’s the point. But a <code>durable</code> write, encrypting a large value, or an automatic compaction (15–20 ms on a phone, because of its syncs) blocks that isolate too. At 60 fps a frame is about 16 ms, so one of those on the UI isolate can drop a frame. Keep <code>durable</code> writes and big values off the UI isolate, or batch them.</p>
+<h3 id="cached-plaintext-for-encrypted-reads">Cached plaintext for encrypted reads</h3>
+<p>Encrypted values are cached <strong>decrypted</strong>. That’s why an encrypted read costs 0.27 µs and not a full AES-GCM decrypt. The price is that those plaintexts sit in Dart memory as ordinary objects until they’re evicted, dropped by <code>lock()</code>, or garbage-collected. Key names and expiry times are never encrypted, even for encrypted values. If your threat model includes someone reading the app’s memory, call <code>lock()</code> when the app goes to the background, and keep secrets out of key names.</p>
+<h3 id="smaller-preload-for-slower-first-reads">Smaller preload for slower first reads</h3>
+<p>The preload caches raw bytes, not decoded strings, so the first <code>get&#x3C;String></code> of each key pays for a UTF-8 decode. That keeps the preload cheap and makes <code>open</code> return in 8 ms. But reading every key once after launch takes 6.2 ms, against 0.6–2.4 ms for stores that decode while they load. Later reads of the same key are cache hits.</p>
+<h3 id="one-file-for-no-web">One file for no web</h3>
+<p>The whole store is one real file read with <code>pread</code>, which is what makes the index possible. The browser has no file like that, so there’s no web support yet.</p>
+<h2 id="try-it">Try it</h2>
+<p>Rodinia isn’t on pub.dev yet, so install it straight from GitHub:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="yaml"><code><span class="line"><span style="color:#B3B3B2">dependencies</span><span style="color:#9A9A99">:</span></span>
+<span class="line"><span style="color:#B3B3B2">  rodinia_flutter</span><span style="color:#9A9A99">:</span></span>
+<span class="line"><span style="color:#B3B3B2">    git</span><span style="color:#9A9A99">:</span></span>
+<span class="line"><span style="color:#B3B3B2">      url</span><span style="color:#9A9A99">:</span><span style="color:#B3B3B2"> https://github.com/demola234/tiny-tools.git</span></span>
+<span class="line"><span style="color:#B3B3B2">      path</span><span style="color:#9A9A99">:</span><span style="color:#B3B3B2"> rodinia/rodinia_flutter</span></span></code></pre>
+<p>The source lives at <a href="https://github.com/demola234/tiny-tools/tree/main/rodinia">github.com/demola234/tiny-tools/tree/main/rodinia</a>, and the benchmark app, with instructions to run it on your own device, is in <a href="https://github.com/demola234/tiny-tools/tree/main/rodinia/benchmarks"><code>rodinia/benchmarks</code></a>. Issues, ideas and pull requests are welcome. If you break it, I want to know how.</p> </article> <aside class="art-toc" aria-label="Table of contents" data-astro-cid-jxnjfbl4> <div class="toc-head section-label" data-astro-cid-jxnjfbl4>Table of contents</div> <nav class="toc-nav" data-astro-cid-jxnjfbl4> <a href="#overview" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Overview </a><a href="#an-overview-key-value-storage-in-flutter-today" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> An Overview: key-value storage in Flutter today </a><a href="#enter-rodinia" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Enter Rodinia </a><a href="#rodinia-as-a-database-architecture" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Rodinia as a database architecture </a><a href="#which-tier-is-it" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Which tier is it? </a><a href="#why-memory-first" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Why memory first? </a><a href="#talking-to-rust-without-platform-channels" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Talking to Rust without platform channels </a><a href="#one-store-per-process" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> One store per process </a><a href="#guarding-the-global" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Guarding the global </a><a href="#from-dart-values-to-bytes" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> From Dart values to bytes </a><a href="#the-storage-engine-an-index-over-a-log" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> The storage engine: an index over a log </a><a href="#first-whats-a-write-ahead-log" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> First, what’s a Write-ahead log? </a><a href="#the-index" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> The index </a><a href="#the-log-format" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> The log format </a><a href="#walking-through-set" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Walking through set() </a><a href="#choosing-durability-per-write" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Choosing durability per write </a><a href="#crash-recovery" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Crash recovery </a><a href="#compaction-now-automatic" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Compaction, now automatic </a><a href="#the-caching-layer-reads-without-crossing-the-bridge" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> The caching layer: reads without crossing the bridge </a><a href="#an-lru-cache-capped-in-bytes" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> An LRU cache capped in bytes </a><a href="#keeping-every-cache-correct-one-shared-number" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Keeping every cache correct: one shared number </a><a href="#preloading-on-open" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Preloading on open </a><a href="#borrowed-from-redis" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Borrowed from Redis </a><a href="#why-your-keys-matter" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Why your keys matter </a><a href="#expiring-keys" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Expiring keys </a><a href="#counters-and-atomic-writes" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Counters and atomic writes </a><a href="#lists" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Lists </a><a href="#encryption-only-where-you-need-it" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Encryption, only where you need it </a><a href="#build-the-cipher-once-not-on-every-write" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Build the cipher once, not on every write </a><a href="#where-does-the-key-live" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Where does the key live? </a><a href="#reactive-storage-with-watch-pubsub-alike" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Reactive storage with watch() (Pub/Sub alike) </a><a href="#how-matching-and-fan-out-work" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> How matching and fan-out work </a><a href="#benchmarks" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Benchmarks </a><a href="#plain-storage-500-keys" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Plain storage, 500 keys </a><a href="#encrypted-storage-500-keys-flutter_secure_storage-100" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Encrypted storage, 500 keys (flutter_secure_storage: 100) </a><a href="#cold-start-1000--1-kib-already-on-disk-fresh-process-per-store" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Cold start: 1,000 × 1 KiB already on disk, fresh process per store </a><a href="#what-the-numbers-say" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> What the numbers say </a><a href="#rodinia-vs-the-rest" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Rodinia vs the rest </a><a href="#rodinias-own-trade-offs" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Rodinia’s own trade-offs </a><a href="#the-big-one-memory-for-read-speed" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> The big one: memory for read speed </a><a href="#durability-for-latency" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Durability for latency </a><a href="#synchronous-calls-for-a-blocked-thread" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Synchronous calls for a blocked thread </a><a href="#cached-plaintext-for-encrypted-reads" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Cached plaintext for encrypted reads </a><a href="#smaller-preload-for-slower-first-reads" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Smaller preload for slower first reads </a><a href="#one-file-for-no-web" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> One file for no web </a><a href="#try-it" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Try it </a> </nav> </aside> </div>  <div class="reply-cta card" data-astro-cid-jxnjfbl4> <div class="reply-cta__inner" data-astro-cid-jxnjfbl4> <div data-astro-cid-jxnjfbl4> <p class="reply-cta__label" data-astro-cid-jxnjfbl4>Thoughts on this?</p> <p class="reply-cta__sub" data-astro-cid-jxnjfbl4>Hit reply — I read every email.</p> </div> <a href="mailto:hello@demola.dev?subject=Re: Building%20A%20Synchronous%20Native%20Key-Value%20Database%20for%20Flutter%20%2B%20Rust&#38;body=Hi Ademola,%0A%0A" class="glass reply-btn" data-astro-cid-jxnjfbl4>
+hello@demola.dev
+</a> </div> </div>  <div class="comments-wrap" data-astro-cid-jxnjfbl4> <style>astro-island,astro-slot,astro-static-slot{display:contents}</style><script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).only=e;window.dispatchEvent(new Event("astro:only"));})();</script><script>(()=>{var A=Object.defineProperty;var g=(i,o,a)=>o in i?A(i,o,{enumerable:!0,configurable:!0,writable:!0,value:a}):i[o]=a;var d=(i,o,a)=>g(i,typeof o!="symbol"?o+"":o,a);{let i={0:t=>m(t),1:t=>a(t),2:t=>new RegExp(t),3:t=>new Date(t),4:t=>new Map(a(t)),5:t=>new Set(a(t)),6:t=>BigInt(t),7:t=>new URL(t),8:t=>new Uint8Array(t),9:t=>new Uint16Array(t),10:t=>new Uint32Array(t),11:t=>1/0*t},o=t=>{let[l,e]=t;return l in i?i[l](e):void 0},a=t=>t.map(o),m=t=>typeof t!="object"||t===null?t:Object.fromEntries(Object.entries(t).map(([l,e])=>[l,o(e)]));class y extends HTMLElement{constructor(){super(...arguments);d(this,"Component");d(this,"hydrator");d(this,"hydrate",async()=>{var b;if(!this.hydrator||!this.isConnected)return;let e=(b=this.parentElement)==null?void 0:b.closest("astro-island[ssr]");if(e){e.addEventListener("astro:hydrate",this.hydrate,{once:!0});return}let c=this.querySelectorAll("astro-slot"),n={},h=this.querySelectorAll("template[data-astro-template]");for(let r of h){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("data-astro-template")||"default"]=r.innerHTML,r.remove())}for(let r of c){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("name")||"default"]=r.innerHTML)}let p;try{p=this.hasAttribute("props")?m(JSON.parse(this.getAttribute("props"))):{}}catch(r){let s=this.getAttribute("component-url")||"<unknown>",v=this.getAttribute("component-export");throw v&&(s+=` (export ${v})`),console.error(`[hydrate] Error parsing props for component ${s}`,this.getAttribute("props"),r),r}let u;await this.hydrator(this)(this.Component,p,n,{client:this.getAttribute("client")}),this.removeAttribute("ssr"),this.dispatchEvent(new CustomEvent("astro:hydrate"))});d(this,"unmount",()=>{this.isConnected||this.dispatchEvent(new CustomEvent("astro:unmount"))})}disconnectedCallback(){document.removeEventListener("astro:after-swap",this.unmount),document.addEventListener("astro:after-swap",this.unmount,{once:!0})}connectedCallback(){if(!this.hasAttribute("await-children")||document.readyState==="interactive"||document.readyState==="complete")this.childrenConnectedCallback();else{let e=()=>{document.removeEventListener("DOMContentLoaded",e),c.disconnect(),this.childrenConnectedCallback()},c=new MutationObserver(()=>{var n;((n=this.lastChild)==null?void 0:n.nodeType)===Node.COMMENT_NODE&&this.lastChild.nodeValue==="astro:end"&&(this.lastChild.remove(),e())});c.observe(this,{childList:!0}),document.addEventListener("DOMContentLoaded",e)}}async childrenConnectedCallback(){let e=this.getAttribute("before-hydration-url");e&&await import(e),this.start()}async start(){let e=JSON.parse(this.getAttribute("opts")),c=this.getAttribute("client");if(Astro[c]===void 0){window.addEventListener(`astro:${c}`,()=>this.start(),{once:!0});return}try{await Astro[c](async()=>{let n=this.getAttribute("renderer-url"),[h,{default:p}]=await Promise.all([import(this.getAttribute("component-url")),n?import(n):()=>()=>{}]),u=this.getAttribute("component-export")||"default";if(!u.includes("."))this.Component=h[u];else{this.Component=h;for(let f of u.split("."))this.Component=this.Component[f]}return this.hydrator=p,this.hydrate},e,this)}catch(n){console.error(`[astro-island] Error hydrating ${this.getAttribute("component-url")}`,n)}}attributeChangedCallback(){this.hydrate()}}d(y,"observedAttributes",["props"]),customElements.get("astro-island")||customElements.define("astro-island",y)}})();</script><astro-island uid="Z6oyip" component-url="/_astro/Comments.CcLuMn2q.js" component-export="default" renderer-url="/_astro/client.CQ_Ps7nf.js" props="{&quot;data-astro-cid-jxnjfbl4&quot;:[0,true]}" ssr client="only" opts="{&quot;name&quot;:&quot;Comments&quot;,&quot;value&quot;:&quot;react&quot;}"></astro-island> </div>  <div class="art-prevnext" data-astro-cid-jxnjfbl4> <a href="/writing/burnout-doesnt-always-look-like-giving-up" class="prevnext-link" data-astro-cid-jxnjfbl4> <span class="prevnext-dir" data-astro-cid-jxnjfbl4>← Previous</span> <span class="prevnext-title" data-astro-cid-jxnjfbl4>Burnout Doesn&#39;t Always Look Like Giving Up</span> </a> <a href="/writing/master-concurrency-kotlin-fundamentals" class="prevnext-link prevnext-link--right" data-astro-cid-jxnjfbl4> <span class="prevnext-dir" data-astro-cid-jxnjfbl4>Next →</span> <span class="prevnext-title" data-astro-cid-jxnjfbl4>Master Concurrency in Kotlin: The Fundamentals</span> </a> </div> </div> <script type="module">const r='a[href], button, [role="button"], .seg, summary';let n=null;function c(t){n??=new AudioContext,n.state==="suspended"&&n.resume();const e=n.currentTime,a=n.createOscillator(),i=n.createGain();a.type="sine",a.frequency.setValueAtTime(t,e),a.frequency.exponentialRampToValueAtTime(t*.55,e+.04),i.gain.setValueAtTime(1e-4,e),i.gain.exponentialRampToValueAtTime(.06,e+.004),i.gain.exponentialRampToValueAtTime(1e-4,e+.045),a.connect(i).connect(n.destination),a.start(e),a.stop(e+.05)}function o(t){c(t.closest(".glass")?520:1250)}function s(t){const e=t.target?.closest?.(r);return!e||e.matches(':disabled, [aria-disabled="true"]')?null:e}document.addEventListener("pointerdown",t=>{if(t.button!==0)return;const e=s(t);e&&o(e)},{capture:!0,passive:!0});document.addEventListener("click",t=>{if(t.detail!==0)return;const e=s(t);e&&o(e)},{capture:!0});</script> </body> </html>  <script type="module" src="/_astro/_slug_.astro_astro_type_script_index_0_lang.C-MydPwc.js"></script>

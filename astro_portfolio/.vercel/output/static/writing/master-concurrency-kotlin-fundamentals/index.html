@@ -1,0 +1,458 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="index, follow"><meta name="author" content="Ademola Kolawole"><meta name="description" content="From how Android runs your app and draws each frame, up to coroutines, dispatchers, scopes, Job vs SupervisorJob and exception handling, explained with one apartment-building analogy you won't forget."><meta name="keywords" content="Ademola Kolawole, Product Engineer, Platform Engineer, Software Engineer, Mobile Developer, Flutter, iOS, Android, Go, Portfolio"><!-- Open Graph --><meta property="og:title" content="Master Concurrency in Kotlin: The Fundamentals — Ademola Kolawole"><meta property="og:description" content="From how Android runs your app and draws each frame, up to coroutines, dispatchers, scopes, Job vs SupervisorJob and exception handling, explained with one apartment-building analogy you won't forget."><meta property="og:url" content="https://demola.dev/writing/master-concurrency-kotlin-fundamentals/"><meta property="og:type" content="article"><meta property="og:image" content="https://demola.dev/writing/kotlin-concurrency/01_process.gif"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="Ademola Kolawole"><!-- Twitter --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Master Concurrency in Kotlin: The Fundamentals — Ademola Kolawole"><meta name="twitter:description" content="From how Android runs your app and draws each frame, up to coroutines, dispatchers, scopes, Job vs SupervisorJob and exception handling, explained with one apartment-building analogy you won't forget."><meta name="twitter:image" content="https://demola.dev/writing/kotlin-concurrency/01_process.gif"><meta name="twitter:creator" content="@demola234"><meta name="theme-color" content="#0c0c0c"><link rel="canonical" href="https://demola.dev/writing/master-concurrency-kotlin-fundamentals/"><!-- Favicon --><link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png"><link rel="icon" href="/favicon/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png"><!-- Structured data --><script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Ademola Kolawole",
+        "url": "https://demola.dev",
+        "jobTitle": "Product Engineer",
+        "knowsAbout": ["Flutter", "iOS", "Android", "Go", "Mobile Development"],
+        "sameAs": [
+          "https://github.com/demola234",
+          "https://twitter.com/demola234",
+          "https://linkedin.com/in/ademola-kolawole"
+        ]
+      }
+    </script><meta name="generator" content="Astro v5.16.11"><title>Master Concurrency in Kotlin: The Fundamentals — Ademola Kolawole</title><link rel="stylesheet" href="/_astro/experience.BnaL4Ul7.css">
+<link rel="stylesheet" href="/_astro/_slug_.EoelrLLk.css"></head> <body> <div class="site-wrapper">   <div class="art-statusbar" data-astro-cid-jxnjfbl4> <a href="/writing" class="art-back mono" data-astro-cid-jxnjfbl4>← demola.dev / writing</a> <span class="art-read mono" data-astro-cid-jxnjfbl4>18 min read</span> </div>  <div class="share-bar" data-astro-cid-jxnjfbl4>   <span class="share-divider" aria-hidden="true" data-astro-cid-jxnjfbl4></span> <span class="share-label" data-astro-cid-jxnjfbl4>Share</span> <a href="https://twitter.com/intent/tweet?text=Master%20Concurrency%20in%20Kotlin%3A%20The%20Fundamentals&url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fmaster-concurrency-kotlin-fundamentals" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on X" data-astro-cid-jxnjfbl4>X</a> <a href="https://linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fmaster-concurrency-kotlin-fundamentals" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on LinkedIn" data-astro-cid-jxnjfbl4>in</a> <a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fdemola.dev%2Fwriting%2Fmaster-concurrency-kotlin-fundamentals" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on Facebook" data-astro-cid-jxnjfbl4>f</a> <button onclick="navigator.clipboard.writeText(window.location.href)" class="btn-ghost btn-icon share-icon" aria-label="Copy link" data-astro-cid-jxnjfbl4>⧉</button> </div>  <header class="art-header" data-astro-cid-jxnjfbl4> <div class="art-tags" data-astro-cid-jxnjfbl4> <span class="badge" data-astro-cid-jxnjfbl4>kotlin</span><span class="badge" data-astro-cid-jxnjfbl4>android</span><span class="badge" data-astro-cid-jxnjfbl4>concurrency</span><span class="badge" data-astro-cid-jxnjfbl4>coroutines</span> </div> <h1 class="art-title" data-astro-cid-jxnjfbl4>Master Concurrency in Kotlin: The Fundamentals</h1> <div class="art-meta mono" data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>From how Android runs your app and draws each frame, up to coroutines, dispatchers, scopes, Job vs SupervisorJob and exception handling, explained with one apartment-building analogy you won&#39;t forget.</span> <span data-astro-cid-jxnjfbl4>·</span> <span data-astro-cid-jxnjfbl4>Wed, Dec 9, 2026</span> </div> <!-- byline --> <div class="art-byline" data-astro-cid-jxnjfbl4> <div class="byline-avatar" data-astro-cid-jxnjfbl4> <img src="/memoji.png" alt="Ademola" style="width:100%;transform:scale(1.4) translateY(4px)" data-astro-cid-jxnjfbl4> </div> <div style="flex:1" data-astro-cid-jxnjfbl4> <div class="byline-name" data-astro-cid-jxnjfbl4>Ademola Kolawole</div> <div class="byline-role" data-astro-cid-jxnjfbl4>Product Engineer · Mobile &amp; Platform</div> </div> </div> </header>  <div class="art-cover" data-astro-cid-jxnjfbl4> <img src="/writing/kotlin-concurrency/01_process.gif" alt="Master Concurrency in Kotlin: The Fundamentals" loading="lazy" decoding="async" data-astro-cid-jxnjfbl4> </div> <div class="art-layout" data-astro-cid-jxnjfbl4> <article class="art-body prose" data-astro-cid-jxnjfbl4> <p>Concurrency is one of those concepts that looks deceptively complicated until you actually take the time to understand what it is. Most tutorials jump straight to <code>launch</code> and <code>async</code>, and you end up memorising APIs without knowing what problem they solve.</p>
+<p>This article goes the other way. We start with how the operating system actually runs your app and draws its screen, because once you see that, the need for concurrency becomes obvious. Then we build up, one piece at a time, to coroutines, dispatchers, scopes, jobs, <code>SupervisorJob</code> and exception handling.</p>
+<p>Throughout, we’ll use one picture and keep coming back to it:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Real thing</th><th>Real World Illustrations</th></tr></thead><tbody><tr><td>Process</td><td>Your apartment</td></tr><tr><td>Thread</td><td>A worker living in the apartment</td></tr><tr><td>Main thread</td><td>The one worker who paints the screen</td></tr><tr><td>MessageQueue</td><td>The worker’s conveyor belt of tasks</td></tr><tr><td>Frame</td><td>One page of a flipbook</td></tr><tr><td>Coroutine</td><td>A task with a sticky note that says where to resume</td></tr><tr><td>Dispatcher</td><td>The manager who picks which team of workers runs a task</td></tr><tr><td>Scope and Job</td><td>The family a task belongs to</td></tr></tbody></table>
+<p>If you remember the table, you’ll remember the article.</p>
+<h2 id="part-1-how-an-android-app-actually-runs">Part 1: How an Android app actually runs</h2>
+<p>Before we talk about doing many things at once, we need to know who is doing the work in the first place.</p>
+<h3 id="your-app-is-a-process">Your app is a process</h3>
+<p>When you tap your app’s icon, Android (which runs on Linux) creates a <strong>process</strong> for it.</p>
+<p>The phone is a big apartment building. Every app gets its own apartment: its own rooms, its own furniture (memory), its own front door. Instagram can’t walk into your apartment and move your couch. The building manager (the OS) hands out apartments and decides who gets electricity and water (CPU time and memory).</p>
+<p><img src="/writing/kotlin-concurrency/01_process.gif" alt="Each app gets its own apartment: its own rooms and memory" loading="lazy" decoding="async" width="736" height="690"></p>
+<p>Under the hood, Android starts every app by <em>forking</em> a pre-warmed process called <strong>Zygote</strong>, which already has the Android runtime (ART) and common framework classes loaded. That’s why apps start faster than they would from scratch.</p>
+<h3 id="inside-the-process-live-threads">Inside the process live threads</h3>
+<p>An empty apartment gets nothing done. Someone has to do the work, and that someone is a <strong>thread</strong>: a sequence of instructions the CPU runs one after another.</p>
+<p>A thread is a worker in your apartment with a to-do list. They do one thing at a time, in order. When your process is created, you get exactly <strong>one worker to start with: the main thread</strong>.</p>
+<p>A process can have many threads, and they all <strong>share the same apartment (memory)</strong>. Remember that. It’s the source of most concurrency bugs.</p>
+<p><img src="/writing/kotlin-concurrency/02_threads.gif" alt="Threads are workers inside the process, each doing its own job" loading="lazy" decoding="async" width="553" height="298"></p>
+<h3 id="the-main-thread-is-a-worker-stuck-in-a-loop">The main thread is a worker stuck in a loop</h3>
+<p>When your app starts, Android calls <code>ActivityThread.main()</code>. Simplified, it looks like this:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">fun</span><span style="color:#FFFFFF"> main</span><span style="color:#E9E9E8">() {</span></span>
+<span class="line"><span style="color:#E9E9E8">    Looper.</span><span style="color:#FFFFFF">prepareMainLooper</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">    Looper.</span><span style="color:#FFFFFF">loop</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p><code>Looper.prepareMainLooper()</code> gives the main thread its to-do list, the <code>MessageQueue</code>. Once the app is set up, <code>Looper.loop()</code> starts working through that list and never returns.</p>
+<p>And <code>Looper.loop()</code> is essentially:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">while</span><span style="color:#E9E9E8"> (</span><span style="color:#D2D2D1">true</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#E9E9E8"> message </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> messageQueue.</span><span style="color:#FFFFFF">next</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">    message.</span><span style="color:#FFFFFF">handle</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p><code>messageQueue.next()</code> waits until a task is on the queue and hands it over. <code>message.handle()</code> runs it, and the loop goes back for the next one, forever.</p>
+<p>The main thread stands next to a conveyor belt (the <strong>MessageQueue</strong>). Tasks roll down it: “the user tapped a button”, “start this Activity”, “draw the screen”. The worker picks up one task, finishes it, picks up the next. Forever.</p>
+<p><img src="/writing/kotlin-concurrency/04_message_queue.gif" alt="The main thread takes one task off the MessageQueue, finishes it, then takes the next" loading="lazy" decoding="async" width="772" height="690"></p>
+<p>Every <code>onCreate()</code>, every click listener, every Compose recomposition is a task on that belt, handled by that <strong>one</strong> worker.</p>
+<p><img src="/writing/kotlin-concurrency/03_main_thread.gif" alt="The main thread repaints the screen, one frame about every 16 ms" loading="lazy" decoding="async" width="764" height="690"></p>
+<h3 id="how-the-screen-gets-drawn">How the screen gets drawn</h3>
+<p>Your screen isn’t a still picture. It’s a <strong>flipbook</strong>. On a 60 Hz display it shows 60 new pages every second, so your app has about <strong>16 ms</strong> to prepare each one. On a 120 Hz display, about <strong>8 ms</strong>.</p>
+<p>Each frame goes through the same steps:</p>
+<ol>
+<li><strong>VSYNC.</strong> The display hardware signals: “new page coming, get it ready.”</li>
+<li><strong>Choreographer.</strong> This Android class hears the signal and puts a “draw the next frame” task on the main thread’s conveyor belt.</li>
+<li><strong>Main thread.</strong> It handles input, runs animations, then measures, lays out and records the drawing (in Compose: composition, layout, drawing).</li>
+<li><strong>RenderThread.</strong> A separate thread takes those recorded instructions and talks to the GPU to put real pixels on screen.</li>
+</ol>
+<p>The display is a drummer. Every 16 ms it hits the drum, <em>boom</em>, and the main-thread worker has to paint the next flipbook page before the next <em>boom</em>.</p>
+<p><img src="/writing/kotlin-concurrency/05_frame_drawn.gif" alt="VSYNC, Choreographer, main thread, RenderThread: one frame per beat" loading="lazy" decoding="async" width="1642" height="694"></p>
+<h3 id="what-happens-when-the-worker-is-busy">What happens when the worker is busy</h3>
+<p>The main thread does <strong>one thing at a time</strong>. Now imagine this click listener:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#E9E9E8">button.</span><span style="color:#FFFFFF">setOnClickListener</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#FFFFFF"> data</span><span style="color:#9A9A99"> =</span><span style="color:#FFFFFF"> downloadHugeFile</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">    textView.text </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> data</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p><code>downloadHugeFile()</code> takes about 3 seconds, and because it runs inside the click listener, it runs on the main thread. The screen only updates once it returns and <code>textView.text = data</code> runs.</p>
+<p>The worker picks up “button clicked” and starts downloading. The drummer hits <em>boom</em>, and nobody paints. <em>Boom</em>, still nobody. Taps pile up on the belt, unhandled.</p>
+<ul>
+<li>A few missed frames is <strong>jank</strong>: stutters and frozen animations.</li>
+<li>If the main thread doesn’t respond to input for about <strong>5 seconds</strong>, Android shows the “App isn’t responding” dialog. That’s an <strong>ANR</strong>, and Google Play tracks how often your app causes them.</li>
+</ul>
+<p>The only person whose job is painting the flipbook has gone out to buy milk. Nobody paints, so the movie stops.</p>
+<p><img src="/writing/kotlin-concurrency/06_main_thread_blocked.gif" alt="A slow download on the main thread: taps pile up and the app ends in an ANR" loading="lazy" decoding="async" width="1444" height="694"></p>
+<p>The main thread has one job nobody else can do: <strong>keep the UI alive</strong>. It must never wait on slow things like network calls, file and database access, or heavy calculations (parsing big JSON, processing images). The obvious fix is to hire more workers.</p>
+<h2 id="part-2-why-plain-threads-arent-enough">Part 2: Why plain threads aren’t enough</h2>
+<p>The classic fix is to start a new thread for slow work and post the result back to the main thread:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">Thread</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#FFFFFF"> data</span><span style="color:#9A9A99"> =</span><span style="color:#FFFFFF"> downloadHugeFile</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#FFFFFF">    runOnUiThread</span><span style="color:#E9E9E8"> { textView.text </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> data</span><span style="color:#E9E9E8"> }</span></span>
+<span class="line"><span style="color:#E9E9E8">}.</span><span style="color:#FFFFFF">start</span><span style="color:#E9E9E8">()</span></span></code></pre>
+<p>The download now runs on a new background <code>Thread</code>, so the main thread stays free. <code>runOnUiThread { }</code> hands the result back to the main thread, because only the main thread may touch views.</p>
+<p>It works, but threads come with three problems:</p>
+<ul>
+<li><strong>They’re expensive.</strong> Each thread gets its own stack of memory, typically around 1 MB on Android. Ten thousand of them would exhaust your app’s memory.</li>
+<li><strong>They’re wasteful.</strong> A thread waiting on the network just stands there doing nothing, yet it still holds that memory.</li>
+<li><strong>They’re hard to coordinate.</strong> Getting results back, cancelling work when the user leaves the screen, combining two requests and handling errors all turn into callback spaghetti. Forget to cancel, and the thread updates a screen that no longer exists.</li>
+</ul>
+<p>Hiring a new worker for every errand is expensive, and most of them spend their day standing by the door waiting for a delivery. What we want is fewer workers who never stand around waiting. That’s exactly what coroutines give us.</p>
+<h2 id="part-3-coroutines-workers-who-dont-stand-around-waiting">Part 3: Coroutines, workers who don’t stand around waiting</h2>
+<p>A worker is making soup, and the recipe says “boil for 10 minutes.” A <em>thread</em> stands by the pot staring at it for 10 minutes. A <em>coroutine</em> sticks a note on the pot, “I was at step 4, come back when it boils”, and goes off to do something else. When the pot boils, any free worker reads the note and carries on from step 4.</p>
+<p><img src="/writing/kotlin-concurrency/07_blocking_vs_suspending.gif" alt="Blocking waits and does nothing; suspending does other work and resumes when ready" loading="lazy" decoding="async" width="880" height="632"></p>
+<p>A coroutine is <strong>a task that can pause itself without blocking the thread it runs on</strong>. Pausing is called <strong>suspending</strong>, and the sticky note is a <strong>continuation</strong>.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">suspend</span><span style="color:#FFFFFF"> fun</span><span style="color:#FFFFFF"> loadUser</span><span style="color:#E9E9E8">(): </span><span style="color:#DCDCDB">User</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#E9E9E8"> response </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> api.</span><span style="color:#FFFFFF">getUser</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#FFFFFF">    return</span><span style="color:#E9E9E8"> response.</span><span style="color:#FFFFFF">toUser</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>When <code>api.getUser()</code> starts the network call, the function suspends and the thread is free for other work. When the data arrives, the function resumes on the next line and returns <code>response.toUser()</code>.</p>
+<p>The <code>suspend</code> keyword tells the compiler “this function may pause.” The compiler then rewrites it into a state machine and quietly adds a <code>Continuation</code> parameter: the sticky note that remembers which step you were on and what your local variables held.</p>
+<p>Because a suspended coroutine is just a small object, not a thread, you can run huge numbers of them on a handful of threads:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">runBlocking</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    repeat</span><span style="color:#E9E9E8">(</span><span style="color:#D2D2D1">100_000</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#FFFFFF">        launch</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">            delay</span><span style="color:#E9E9E8">(</span><span style="color:#D2D2D1">1_000</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"><span style="color:#FFFFFF">            print</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">"."</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"><span style="color:#E9E9E8">        }</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>This starts 100,000 coroutines that each wait one second and print a dot. <code>delay()</code> suspends the coroutine without holding a thread, so all of them share a handful of threads.</p>
+<p>Try that with 100,000 threads and your app falls over.</p>
+<blockquote>
+<p><strong><code>delay()</code> vs <code>Thread.sleep()</code>.</strong> <code>delay()</code> suspends: the worker leaves the pot and does other work. <code>Thread.sleep()</code> blocks: the worker falls asleep next to the pot and nobody else can use them. Never call <code>Thread.sleep()</code> inside a coroutine.</p>
+</blockquote>
+<h3 id="starting-a-coroutine-launch-and-async">Starting a coroutine: <code>launch</code> and <code>async</code></h3>
+<p>You can only call a <code>suspend</code> function from another <code>suspend</code> function or from inside a coroutine. To start one, you use a <strong>coroutine builder</strong>:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#E9E9E8">scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    saveToDatabase</span><span style="color:#E9E9E8">(user)</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> user </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> scope.</span><span style="color:#FFFFFF">async</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">getUser</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> posts </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> scope.</span><span style="color:#FFFFFF">async</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">getPosts</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">show</span><span style="color:#E9E9E8">(user.</span><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8">(), posts.</span><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8">())</span></span></code></pre>
+<p><code>launch</code> is fire and forget: it starts work you don’t need an answer from and returns a <code>Job</code>, not a result. <code>async</code> starts work that produces a value and returns a <code>Deferred&#x3C;T></code>, and <code>await()</code> is where you wait to collect it. Both requests here start at once, so they run at the same time and <code>show()</code> gets both results.</p>
+<h2 id="part-4-dispatchers-which-team-does-the-job">Part 4: Dispatchers, which team does the job?</h2>
+<p>When a coroutine isn’t paused, it still needs a thread to run on. The <strong>dispatcher</strong> decides which thread, or pool of threads, that is.</p>
+<p>The apartment now has teams of workers, each good at different jobs. The dispatcher is the manager who says “you, go to that team.”</p>
+<p><img src="/writing/kotlin-concurrency/08_dispatchers.gif" alt="The dispatcher sends each task to the right team: Main, IO or Default" loading="lazy" decoding="async" width="704" height="632"></p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Dispatcher</th><th>Who’s on the team</th><th>Use it for</th></tr></thead><tbody><tr><td><code>Dispatchers.Main</code></td><td>The one main thread</td><td>Updating UI, small quick work</td></tr><tr><td><code>Dispatchers.IO</code></td><td>A large pool: 64 threads, or the number of CPU cores if that’s higher</td><td>Waiting on things: network, disk, database</td></tr><tr><td><code>Dispatchers.Default</code></td><td>One thread per CPU core, at least 2</td><td>Heavy thinking: sorting, parsing JSON, image processing</td></tr><tr><td><code>Dispatchers.Unconfined</code></td><td>Whoever happens to be there</td><td>Almost never; tests and special cases</td></tr></tbody></table>
+<p>Why is IO’s team so big and Default’s so small? IO workers spend most of their time <em>waiting</em> on a server or a disk, so many can wait at once without overloading the CPU. Default workers are <em>crunching numbers</em>, and more threads than CPU cores just means they fight over the CPU.</p>
+<p>A nice detail: <code>IO</code> and <code>Default</code> share the same underlying threads, so switching between them often costs no real thread hop.</p>
+<h3 id="switching-teams-with-withcontext">Switching teams with <code>withContext</code></h3>
+<p>This is the pattern you’ll write a thousand times:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#E9E9E8">viewModelScope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    showLoading</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#E9E9E8"> user </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> withContext</span><span style="color:#E9E9E8">(Dispatchers.IO) {</span></span>
+<span class="line"><span style="color:#E9E9E8">        api.</span><span style="color:#FFFFFF">getUser</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#E9E9E8"> sorted </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> withContext</span><span style="color:#E9E9E8">(Dispatchers.Default) {</span></span>
+<span class="line"><span style="color:#E9E9E8">        user.friends.</span><span style="color:#FFFFFF">sortedBy</span><span style="color:#E9E9E8"> { it.name }</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    showUser</span><span style="color:#E9E9E8">(user, sorted)</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>The coroutine starts on the main thread and shows the loading state there. <code>withContext(Dispatchers.IO)</code> moves the network call to the IO team, and when it finishes the code is back on the main thread automatically. <code>withContext(Dispatchers.Default)</code> does the same for the CPU-heavy sort, then <code>showUser()</code> runs on the main thread.</p>
+<p>The main worker says “IO team, fetch this” and goes straight back to painting the flipbook. When IO is done, the result lands back on the main worker’s conveyor belt. The screen never freezes.</p>
+<blockquote>
+<p><strong>Rule of thumb: make suspend functions main-safe.</strong> Whoever writes a <code>suspend</code> function puts the <code>withContext(Dispatchers.IO)</code> <em>inside</em> it, so callers can call it from the main thread without thinking. Retrofit and Room already do this for their suspend functions.</p>
+</blockquote>
+<h3 id="dispatchersmainimmediate"><code>Dispatchers.Main.immediate</code></h3>
+<p>Plain <code>Dispatchers.Main</code> always puts your task at the back of the conveyor belt, even if you’re already on the main thread. <code>Main.immediate</code> says “if I’m already on the main thread, just run it now.” That’s why <code>viewModelScope</code> and <code>lifecycleScope</code> use <code>Main.immediate</code> by default.</p>
+<h2 id="part-5-scopes-and-structured-concurrency-whos-responsible">Part 5: Scopes and structured concurrency, who’s responsible?</h2>
+<p>Here’s the scary question from Part 2: if you start work to load data and the user leaves the screen, <strong>who stops it?</strong></p>
+<p>Coroutines answer it with <strong>structured concurrency</strong>: every coroutine belongs to a <strong>scope</strong>, and coroutines form a family tree.</p>
+<p>Every coroutine has a parent. Cancel the parent and all of its children are cancelled too. A parent isn’t finished until all of its children have finished, so no work is left running unnoticed.</p>
+<p><img src="/writing/kotlin-concurrency/09_scope_and_job.gif" alt="A parent finishes when all children finish; cancelling the scope cancels them all" loading="lazy" decoding="async" width="720" height="632"></p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">class</span><span style="color:#DCDCDB"> ProfileViewModel</span><span style="color:#E9E9E8"> : </span><span style="color:#DCDCDB">ViewModel</span><span style="color:#E9E9E8">() {</span></span>
+<span class="line"><span style="color:#FFFFFF">    fun</span><span style="color:#FFFFFF"> load</span><span style="color:#E9E9E8">() {</span></span>
+<span class="line"><span style="color:#E9E9E8">        viewModelScope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">            launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">loadUser</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">            launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">loadPosts</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#E9E9E8">        }</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>The outer <code>launch</code> is the parent and the two inner <code>launch</code> calls are its children. When the user leaves the screen, the ViewModel is cleared, which cancels <code>viewModelScope</code>, then the parent, then both children, with no extra code.</p>
+<p>Android gives you ready-made scopes tied to things that have a lifetime:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Scope</th><th>Cancelled when</th></tr></thead><tbody><tr><td><code>viewModelScope</code></td><td>The ViewModel is cleared</td></tr><tr><td><code>lifecycleScope</code></td><td>The Activity or Fragment is destroyed</td></tr><tr><td><code>rememberCoroutineScope()</code> (Compose)</td><td>The composable leaves the composition</td></tr></tbody></table>
+<blockquote>
+<p><strong>Avoid <code>GlobalScope</code>.</strong> It has no parent and lives as long as the whole app, so nothing will ever cancel it for you. Work started there keeps running after the screen that started it is gone.</p>
+</blockquote>
+<h3 id="coroutinecontext-the-coroutines-id-card">CoroutineContext: the coroutine’s ID card</h3>
+<p>Every coroutine carries a <strong>context</strong>, a small bag of settings. The four you’ll meet most:</p>
+<ul>
+<li><strong>Job:</strong> its place in the family tree (can it be cancelled, who is its parent).</li>
+<li><strong>Dispatcher:</strong> which team of threads runs it.</li>
+<li><strong>CoroutineName:</strong> a name for debugging.</li>
+<li><strong>CoroutineExceptionHandler:</strong> what to do if it fails and nobody catches the exception.</li>
+</ul>
+<p>You combine them with <code>+</code>, and children inherit their parent’s context unless they override part of it:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> scope </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> CoroutineScope</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">SupervisorJob</span><span style="color:#E9E9E8">() </span><span style="color:#9A9A99">+</span><span style="color:#E9E9E8"> Dispatchers.Main </span><span style="color:#9A9A99">+</span><span style="color:#FFFFFF"> CoroutineName</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">"Profile"</span><span style="color:#E9E9E8">))</span></span></code></pre>
+<h2 id="part-6-job-and-cancellation">Part 6: Job and cancellation</h2>
+<p>Every <code>launch</code> returns a <strong>Job</strong>, a handle to the coroutine and its node in the family tree:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> job </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">pollServerForever</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E9E9E8">job.isActive</span></span>
+<span class="line"><span style="color:#E9E9E8">job.</span><span style="color:#FFFFFF">cancel</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">job.</span><span style="color:#FFFFFF">join</span><span style="color:#E9E9E8">()</span></span></code></pre>
+<p><code>job.isActive</code> tells you whether the coroutine is still running. <code>job.cancel()</code> asks it to stop, and <code>job.join()</code> waits until it has fully finished.</p>
+<h3 id="cancellation-is-cooperative">Cancellation is cooperative</h3>
+<p><code>cancel()</code> doesn’t kill a coroutine instantly. It politely <em>asks</em> it to stop, and the coroutine notices at its next <strong>suspension point</strong> (<code>delay</code>, <code>withContext</code>, <code>await</code> and so on). Code that never suspends never notices:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#E9E9E8">scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8">(Dispatchers.Default) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    for</span><span style="color:#E9E9E8"> (i </span><span style="color:#FFFFFF">in</span><span style="color:#D2D2D1"> 0</span><span style="color:#E9E9E8"> until </span><span style="color:#D2D2D1">1_000_000_000</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#FFFFFF">        ensureActive</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#FFFFFF">        crunchNumbers</span><span style="color:#E9E9E8">(i)</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>On every pass of the loop, <code>ensureActive()</code> checks whether the coroutine has been cancelled and stops it there if so. Without that check, the loop would run to the end even after <code>cancel()</code>.</p>
+<p>Cancellation is a request, not a forced stop. A coroutine only stops if it checks for that request now and then. Calling <code>ensureActive()</code>, checking <code>isActive</code> or calling <code>yield()</code> is that check.</p>
+<p>If you need to run cleanup that itself suspends after cancellation (closing a connection, saving a draft), wrap it in <code>withContext(NonCancellable) { ... }</code> inside a <code>finally</code> block.</p>
+<h3 id="the-cancellationexception-trap">The <code>CancellationException</code> trap</h3>
+<p>Cancellation works by throwing a special <code>CancellationException</code> at the suspension point. If you catch every exception, you swallow the cancellation and your coroutine keeps running after it should have stopped:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">try</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">getUser</span><span style="color:#E9E9E8">() } </span><span style="color:#FFFFFF">catch</span><span style="color:#E9E9E8"> (e: </span><span style="color:#DCDCDB">Exception</span><span style="color:#E9E9E8">) { </span><span style="color:#FFFFFF">showError</span><span style="color:#E9E9E8">(e) }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">try</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#E9E9E8">    api.</span><span style="color:#FFFFFF">getUser</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">} </span><span style="color:#FFFFFF">catch</span><span style="color:#E9E9E8"> (e: </span><span style="color:#DCDCDB">CancellationException</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    throw</span><span style="color:#E9E9E8"> e</span></span>
+<span class="line"><span style="color:#E9E9E8">} </span><span style="color:#FFFFFF">catch</span><span style="color:#E9E9E8"> (e: </span><span style="color:#DCDCDB">Exception</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    showError</span><span style="color:#E9E9E8">(e)</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>The first version is wrong: catching <code>Exception</code> also catches <code>CancellationException</code>, so the coroutine never learns it was cancelled. The second version is right: it rethrows <code>CancellationException</code> first and only shows an error for real failures.</p>
+<p>The same trap hides in <code>runCatching { }</code> around suspend calls: it catches <code>CancellationException</code> too.</p>
+<h2 id="part-7-job-vs-supervisorjob-what-happens-when-a-child-fails">Part 7: Job vs SupervisorJob, what happens when a child fails?</h2>
+<p>This is the part that confuses almost everyone, and the answer is one rule.</p>
+<pre><code class="language-mermaid">flowchart TB
+    subgraph J["Job: one failure cancels the whole family"]
+        JP["Parent: Job&#x3C;br/>fails too"]
+        JP --- JU["loadUser&#x3C;br/>cancelled"]
+        JP --- JPo["loadPosts&#x3C;br/>throws"]
+        JP --- JF["loadFriends&#x3C;br/>cancelled"]
+    end
+    subgraph S["SupervisorJob: the failure stays with one child"]
+        SP["Parent: SupervisorJob&#x3C;br/>unaffected"]
+        SP --- SU["loadUser&#x3C;br/>keeps running"]
+        SP --- SPo["loadPosts&#x3C;br/>throws"]
+        SP --- SF["loadFriends&#x3C;br/>keeps running"]
+    end
+    classDef failed fill:#3a1d1d,stroke:#d14343,color:#f5d5d5
+    classDef cancelled fill:#3a2f15,stroke:#e0a100,color:#f5e6c4
+    classDef ok fill:#163220,stroke:#2e9e44,color:#cdebd3
+    class JP,JPo,SPo failed
+    class JU,JF cancelled
+    class SU,SF ok
+</code></pre>
+<p>With a regular Job, one child’s failure cancels its siblings and its parent. With a SupervisorJob, only the child that threw fails.</p>
+<h3 id="regular-job-one-fails-everyone-fails">Regular <code>Job</code>: one fails, everyone fails</h3>
+<p>With a normal <code>Job</code>, when one child throws:</p>
+<ol>
+<li>That child fails.</li>
+<li>It tells its parent, “I failed.”</li>
+<li>The parent cancels all its other children.</li>
+<li>The parent fails too and tells <em>its</em> parent, all the way up the tree.</li>
+</ol>
+<p>The children share one fate. If any one of them fails, the parent cancels the rest and fails too.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> scope </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> CoroutineScope</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">Job</span><span style="color:#E9E9E8">())</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E9E9E8">scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">loadUser</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">    launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">throw</span><span style="color:#FFFFFF"> IOException</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">"Posts failed"</span><span style="color:#E9E9E8">) }</span></span>
+<span class="line"><span style="color:#FFFFFF">    launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">loadFriends</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>The second child throws an <code>IOException</code>. That failure cancels its siblings, <code>loadUser()</code> and <code>loadFriends()</code>, then fails the parent, and the scope is dead: it can’t start new work.</p>
+<p>That’s what you <strong>want</strong> when tasks depend on each other. If you need the user <em>and</em> their posts to build one screen, there’s no point carrying on when one has failed.</p>
+<h3 id="supervisorjob-one-fails-the-others-carry-on"><code>SupervisorJob</code>: one fails, the others carry on</h3>
+<p>A <code>SupervisorJob</code> changes one rule: <strong>a child’s failure doesn’t cancel its siblings or its parent.</strong></p>
+<p>Each child succeeds or fails on its own. One failure doesn’t affect the others.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> scope </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> CoroutineScope</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">SupervisorJob</span><span style="color:#E9E9E8">() </span><span style="color:#9A9A99">+</span><span style="color:#E9E9E8"> Dispatchers.Main)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E9E9E8">scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">loadUser</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#E9E9E8">scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">throw</span><span style="color:#FFFFFF"> IOException</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">"Posts failed"</span><span style="color:#E9E9E8">) }</span></span>
+<span class="line"><span style="color:#E9E9E8">scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">loadFriends</span><span style="color:#E9E9E8">() }</span></span></code></pre>
+<p>Again the second coroutine throws, but this time it fails alone. <code>loadUser()</code> and <code>loadFriends()</code> keep running, and the scope stays usable.</p>
+<p>Use it for <strong>independent</strong> tasks, like separate widgets on a dashboard. This is exactly why <code>viewModelScope</code> and <code>lifecycleScope</code> are built on a <code>SupervisorJob</code>: one failed request shouldn’t kill your whole ViewModel.</p>
+<blockquote>
+<p><strong>“Doesn’t affect siblings” doesn’t mean “the exception disappears.”</strong> The failed child still has to handle its exception, with try/catch or a <code>CoroutineExceptionHandler</code>. Otherwise, on Android, the app still crashes.</p>
+</blockquote>
+<h3 id="the-most-common-supervisorjob-mistake">The most common <code>SupervisorJob</code> mistake</h3>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#E9E9E8">scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">SupervisorJob</span><span style="color:#E9E9E8">()) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">throw</span><span style="color:#FFFFFF"> Exception</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">    launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">loadFriends</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>This looks supervised, but it isn’t: the first child’s exception still cancels its sibling.</p>
+<p>The <code>SupervisorJob()</code> you passed becomes the parent of the <em>outer</em> <code>launch</code>, not of the inner ones. The outer <code>launch</code> creates its own regular <code>Job</code> for its body, and the two inner children belong to that. Worse, you’ve cut this coroutine out of <code>scope</code>’s family tree, so cancelling <code>scope</code> no longer cancels it.</p>
+<p>The fix is <code>supervisorScope</code>:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#E9E9E8">scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    supervisorScope</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">throw</span><span style="color:#FFFFFF"> Exception</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">        launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">loadFriends</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Inside <code>supervisorScope</code>, the first child fails alone, so handle its exception there. <code>loadFriends()</code> keeps running.</p>
+<p><code>coroutineScope { }</code> and <code>supervisorScope { }</code> are the <code>Job</code> and <code>SupervisorJob</code> versions of the same thing: a mini scope that waits for all its children to finish.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th><code>Job</code> / <code>coroutineScope</code></th><th><code>SupervisorJob</code> / <code>supervisorScope</code></th></tr></thead><tbody><tr><td>A child fails: siblings</td><td>Cancelled</td><td>Keep running</td></tr><tr><td>A child fails: parent</td><td>Fails too</td><td>Unaffected</td></tr><tr><td>Use when</td><td>Tasks depend on each other (all or nothing)</td><td>Tasks are independent</td></tr><tr><td>Example</td><td>Load user and posts to build one screen</td><td>Separate dashboard widgets</td></tr></tbody></table>
+<h2 id="part-8-where-do-exceptions-actually-go">Part 8: Where do exceptions actually go?</h2>
+<p><code>launch</code> and <code>async</code> treat failures differently:</p>
+<ul>
+<li><strong><code>launch</code></strong> reports its exception as soon as it fails, and the exception travels up the family tree. Catch it <em>inside</em> the coroutine with try/catch, or let a <code>CoroutineExceptionHandler</code> log it. A handler only takes effect on a <strong>root</strong> coroutine (or a direct child of a supervisor); one installed on an inner child is ignored.</li>
+<li><strong><code>async</code></strong> stores its exception and rethrows it when you call <code>await()</code>. But in a regular <code>Job</code> tree, a failed <code>async</code> <strong>still cancels its parent</strong> straight away, even if you wrap <code>await()</code> in try/catch.</li>
+</ul>
+<p>So when you want to run requests in parallel and handle a failure yourself, wrap them in their own scope and catch around <em>that</em>:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#E9E9E8">viewModelScope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    try</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        val</span><span style="color:#E9E9E8"> (user, posts) </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> coroutineScope</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">            val</span><span style="color:#E9E9E8"> user </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> async</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">getUser</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">            val</span><span style="color:#E9E9E8"> posts </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> async</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">getPosts</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#E9E9E8">            user.</span><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8">() to posts.</span><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">        }</span></span>
+<span class="line"><span style="color:#FFFFFF">        showContent</span><span style="color:#E9E9E8">(user, posts)</span></span>
+<span class="line"><span style="color:#E9E9E8">    } </span><span style="color:#FFFFFF">catch</span><span style="color:#E9E9E8"> (e: </span><span style="color:#DCDCDB">CancellationException</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#FFFFFF">        throw</span><span style="color:#E9E9E8"> e</span></span>
+<span class="line"><span style="color:#E9E9E8">    } </span><span style="color:#FFFFFF">catch</span><span style="color:#E9E9E8"> (e: </span><span style="color:#DCDCDB">Exception</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#FFFFFF">        showError</span><span style="color:#E9E9E8">(e)</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p><code>coroutineScope</code> rethrows its children’s failure to whoever called it, so the try/catch sees it and <code>viewModelScope</code> stays healthy.</p>
+<p>And a last-resort logger for a scope you own:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> handler </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> CoroutineExceptionHandler</span><span style="color:#E9E9E8"> { _, e </span><span style="color:#FFFFFF">-></span><span style="color:#E9E9E8"> Log.</span><span style="color:#FFFFFF">e</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">"Sync"</span><span style="color:#E9E9E8">, </span><span style="color:#B3B3B2">"Unhandled"</span><span style="color:#E9E9E8">, e) }</span></span>
+<span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> scope </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> CoroutineScope</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">SupervisorJob</span><span style="color:#E9E9E8">() </span><span style="color:#9A9A99">+</span><span style="color:#E9E9E8"> Dispatchers.IO </span><span style="color:#9A9A99">+</span><span style="color:#E9E9E8"> handler)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E9E9E8">scope.</span><span style="color:#FFFFFF">launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">syncContacts</span><span style="color:#E9E9E8">() }</span></span></code></pre>
+<p><code>CoroutineExceptionHandler</code> catches any failure nobody else handled. Because it is part of the scope, a failure in <code>syncContacts()</code> is logged instead of crashing the app.</p>
+<h2 id="putting-it-all-together">Putting it all together</h2>
+<p>Back to the apartment one last time:</p>
+<ul>
+<li><strong>Process:</strong> your apartment, with its own memory.</li>
+<li><strong>Main thread:</strong> the one worker who paints the flipbook every 16 ms. Never make them wait.</li>
+<li><strong>Thread:</strong> another worker. Useful, but expensive, and it blocks while waiting.</li>
+<li><strong>Coroutine:</strong> a task with a sticky note. It can pause, free its worker and resume later.</li>
+<li><strong>Dispatcher:</strong> the manager who picks the team: Main for UI, IO for waiting, Default for crunching.</li>
+<li><strong>Scope:</strong> the family a task belongs to, so it’s cleaned up when the screen goes away.</li>
+<li><strong>Job:</strong> the task’s place in the family tree; lets you cancel it or wait for it.</li>
+<li><strong>Job vs SupervisorJob:</strong> group project (one fails, all fail) vs individual homework (failures stay contained).</li>
+</ul>
+<p>Five rules to take with you:</p>
+<ol>
+<li>Never block the main thread. Move slow work with <code>withContext</code>.</li>
+<li>Make your suspend functions main-safe.</li>
+<li>Launch from a lifecycle-aware scope, never <code>GlobalScope</code>.</li>
+<li>Never swallow <code>CancellationException</code>.</li>
+<li>Use <code>supervisorScope</code> for independent work, <code>coroutineScope</code> for all-or-nothing work. Don’t pass <code>SupervisorJob()</code> to <code>launch</code>.</li>
+</ol>
+<h3 id="whats-next">What’s next</h3>
+<p>Remember that every worker shares the same apartment? When two coroutines on different threads change the same variable at the same time, you get race conditions. The next article covers shared mutable state: what goes wrong, and how <code>Mutex</code>, atomics and <code>StateFlow</code> fix it.</p> </article> <aside class="art-toc" aria-label="Table of contents" data-astro-cid-jxnjfbl4> <div class="toc-head section-label" data-astro-cid-jxnjfbl4>Table of contents</div> <nav class="toc-nav" data-astro-cid-jxnjfbl4> <a href="#part-1-how-an-android-app-actually-runs" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 1: How an Android app actually runs </a><a href="#your-app-is-a-process" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Your app is a process </a><a href="#inside-the-process-live-threads" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Inside the process live threads </a><a href="#the-main-thread-is-a-worker-stuck-in-a-loop" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> The main thread is a worker stuck in a loop </a><a href="#how-the-screen-gets-drawn" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> How the screen gets drawn </a><a href="#what-happens-when-the-worker-is-busy" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> What happens when the worker is busy </a><a href="#part-2-why-plain-threads-arent-enough" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 2: Why plain threads aren’t enough </a><a href="#part-3-coroutines-workers-who-dont-stand-around-waiting" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 3: Coroutines, workers who don’t stand around waiting </a><a href="#starting-a-coroutine-launch-and-async" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Starting a coroutine: launch and async </a><a href="#part-4-dispatchers-which-team-does-the-job" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 4: Dispatchers, which team does the job? </a><a href="#switching-teams-with-withcontext" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Switching teams with withContext </a><a href="#dispatchersmainimmediate" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Dispatchers.Main.immediate </a><a href="#part-5-scopes-and-structured-concurrency-whos-responsible" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 5: Scopes and structured concurrency, who’s responsible? </a><a href="#coroutinecontext-the-coroutines-id-card" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> CoroutineContext: the coroutine’s ID card </a><a href="#part-6-job-and-cancellation" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 6: Job and cancellation </a><a href="#cancellation-is-cooperative" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Cancellation is cooperative </a><a href="#the-cancellationexception-trap" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> The CancellationException trap </a><a href="#part-7-job-vs-supervisorjob-what-happens-when-a-child-fails" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 7: Job vs SupervisorJob, what happens when a child fails? </a><a href="#regular-job-one-fails-everyone-fails" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Regular Job: one fails, everyone fails </a><a href="#supervisorjob-one-fails-the-others-carry-on" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> SupervisorJob: one fails, the others carry on </a><a href="#the-most-common-supervisorjob-mistake" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> The most common SupervisorJob mistake </a><a href="#part-8-where-do-exceptions-actually-go" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 8: Where do exceptions actually go? </a><a href="#putting-it-all-together" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Putting it all together </a><a href="#whats-next" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> What’s next </a> </nav> </aside> </div>  <div class="reply-cta card" data-astro-cid-jxnjfbl4> <div class="reply-cta__inner" data-astro-cid-jxnjfbl4> <div data-astro-cid-jxnjfbl4> <p class="reply-cta__label" data-astro-cid-jxnjfbl4>Thoughts on this?</p> <p class="reply-cta__sub" data-astro-cid-jxnjfbl4>Hit reply — I read every email.</p> </div> <a href="mailto:hello@demola.dev?subject=Re: Master%20Concurrency%20in%20Kotlin%3A%20The%20Fundamentals&#38;body=Hi Ademola,%0A%0A" class="glass reply-btn" data-astro-cid-jxnjfbl4>
+hello@demola.dev
+</a> </div> </div>  <div class="comments-wrap" data-astro-cid-jxnjfbl4> <style>astro-island,astro-slot,astro-static-slot{display:contents}</style><script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).only=e;window.dispatchEvent(new Event("astro:only"));})();</script><script>(()=>{var A=Object.defineProperty;var g=(i,o,a)=>o in i?A(i,o,{enumerable:!0,configurable:!0,writable:!0,value:a}):i[o]=a;var d=(i,o,a)=>g(i,typeof o!="symbol"?o+"":o,a);{let i={0:t=>m(t),1:t=>a(t),2:t=>new RegExp(t),3:t=>new Date(t),4:t=>new Map(a(t)),5:t=>new Set(a(t)),6:t=>BigInt(t),7:t=>new URL(t),8:t=>new Uint8Array(t),9:t=>new Uint16Array(t),10:t=>new Uint32Array(t),11:t=>1/0*t},o=t=>{let[l,e]=t;return l in i?i[l](e):void 0},a=t=>t.map(o),m=t=>typeof t!="object"||t===null?t:Object.fromEntries(Object.entries(t).map(([l,e])=>[l,o(e)]));class y extends HTMLElement{constructor(){super(...arguments);d(this,"Component");d(this,"hydrator");d(this,"hydrate",async()=>{var b;if(!this.hydrator||!this.isConnected)return;let e=(b=this.parentElement)==null?void 0:b.closest("astro-island[ssr]");if(e){e.addEventListener("astro:hydrate",this.hydrate,{once:!0});return}let c=this.querySelectorAll("astro-slot"),n={},h=this.querySelectorAll("template[data-astro-template]");for(let r of h){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("data-astro-template")||"default"]=r.innerHTML,r.remove())}for(let r of c){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("name")||"default"]=r.innerHTML)}let p;try{p=this.hasAttribute("props")?m(JSON.parse(this.getAttribute("props"))):{}}catch(r){let s=this.getAttribute("component-url")||"<unknown>",v=this.getAttribute("component-export");throw v&&(s+=` (export ${v})`),console.error(`[hydrate] Error parsing props for component ${s}`,this.getAttribute("props"),r),r}let u;await this.hydrator(this)(this.Component,p,n,{client:this.getAttribute("client")}),this.removeAttribute("ssr"),this.dispatchEvent(new CustomEvent("astro:hydrate"))});d(this,"unmount",()=>{this.isConnected||this.dispatchEvent(new CustomEvent("astro:unmount"))})}disconnectedCallback(){document.removeEventListener("astro:after-swap",this.unmount),document.addEventListener("astro:after-swap",this.unmount,{once:!0})}connectedCallback(){if(!this.hasAttribute("await-children")||document.readyState==="interactive"||document.readyState==="complete")this.childrenConnectedCallback();else{let e=()=>{document.removeEventListener("DOMContentLoaded",e),c.disconnect(),this.childrenConnectedCallback()},c=new MutationObserver(()=>{var n;((n=this.lastChild)==null?void 0:n.nodeType)===Node.COMMENT_NODE&&this.lastChild.nodeValue==="astro:end"&&(this.lastChild.remove(),e())});c.observe(this,{childList:!0}),document.addEventListener("DOMContentLoaded",e)}}async childrenConnectedCallback(){let e=this.getAttribute("before-hydration-url");e&&await import(e),this.start()}async start(){let e=JSON.parse(this.getAttribute("opts")),c=this.getAttribute("client");if(Astro[c]===void 0){window.addEventListener(`astro:${c}`,()=>this.start(),{once:!0});return}try{await Astro[c](async()=>{let n=this.getAttribute("renderer-url"),[h,{default:p}]=await Promise.all([import(this.getAttribute("component-url")),n?import(n):()=>()=>{}]),u=this.getAttribute("component-export")||"default";if(!u.includes("."))this.Component=h[u];else{this.Component=h;for(let f of u.split("."))this.Component=this.Component[f]}return this.hydrator=p,this.hydrate},e,this)}catch(n){console.error(`[astro-island] Error hydrating ${this.getAttribute("component-url")}`,n)}}attributeChangedCallback(){this.hydrate()}}d(y,"observedAttributes",["props"]),customElements.get("astro-island")||customElements.define("astro-island",y)}})();</script><astro-island uid="Z6oyip" component-url="/_astro/Comments.CcLuMn2q.js" component-export="default" renderer-url="/_astro/client.CQ_Ps7nf.js" props="{&quot;data-astro-cid-jxnjfbl4&quot;:[0,true]}" ssr client="only" opts="{&quot;name&quot;:&quot;Comments&quot;,&quot;value&quot;:&quot;react&quot;}"></astro-island> </div>  <div class="art-prevnext" data-astro-cid-jxnjfbl4> <a href="/writing/building-rodinia-synchronous-kv-database-flutter-rust" class="prevnext-link" data-astro-cid-jxnjfbl4> <span class="prevnext-dir" data-astro-cid-jxnjfbl4>← Previous</span> <span class="prevnext-title" data-astro-cid-jxnjfbl4>Building A Synchronous Native Key-Value Database for Flutter + Rust</span> </a> <div data-astro-cid-jxnjfbl4></div> </div> </div> <script type="module">const r='a[href], button, [role="button"], .seg, summary';let n=null;function c(t){n??=new AudioContext,n.state==="suspended"&&n.resume();const e=n.currentTime,a=n.createOscillator(),i=n.createGain();a.type="sine",a.frequency.setValueAtTime(t,e),a.frequency.exponentialRampToValueAtTime(t*.55,e+.04),i.gain.setValueAtTime(1e-4,e),i.gain.exponentialRampToValueAtTime(.06,e+.004),i.gain.exponentialRampToValueAtTime(1e-4,e+.045),a.connect(i).connect(n.destination),a.start(e),a.stop(e+.05)}function o(t){c(t.closest(".glass")?520:1250)}function s(t){const e=t.target?.closest?.(r);return!e||e.matches(':disabled, [aria-disabled="true"]')?null:e}document.addEventListener("pointerdown",t=>{if(t.button!==0)return;const e=s(t);e&&o(e)},{capture:!0,passive:!0});document.addEventListener("click",t=>{if(t.detail!==0)return;const e=s(t);e&&o(e)},{capture:!0});</script> </body> </html>  <script type="module" src="/_astro/_slug_.astro_astro_type_script_index_0_lang.C-MydPwc.js"></script>

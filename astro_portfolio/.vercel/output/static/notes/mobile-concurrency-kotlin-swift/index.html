@@ -1,0 +1,723 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="index, follow"><meta name="author" content="Ademola Kolawole"><meta name="description" content="A side-by-side reference on concurrency for mobile: Looper vs RunLoop, GCD's pitfalls, how suspend/await compile into state machines, dispatchers, structured concurrency, Flow vs AsyncSequence, actors, main-thread discipline, testing, and a catalogue of race bugs."><meta name="keywords" content="Ademola Kolawole, Product Engineer, Platform Engineer, Software Engineer, Mobile Developer, Flutter, iOS, Android, Go, Portfolio"><!-- Open Graph --><meta property="og:title" content="A side-by-side reference on concurrency for mobile: Looper vs RunLoop, GCD's pitfalls, how suspend/await compile into state machines, dispatchers, structured concurrency, Flow vs AsyncSequence, actors, main-thread discipline, testing, and a catalogue of race bugs. — Notes"><meta property="og:description" content="A side-by-side reference on concurrency for mobile: Looper vs RunLoop, GCD's pitfalls, how suspend/await compile into state machines, dispatchers, structured concurrency, Flow vs AsyncSequence, actors, main-thread discipline, testing, and a catalogue of race bugs."><meta property="og:url" content="https://demola.dev/notes/mobile-concurrency-kotlin-swift/"><meta property="og:type" content="website"><meta property="og:image" content="https://demola.dev/og-default.png"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="Ademola Kolawole"><!-- Twitter --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="A side-by-side reference on concurrency for mobile: Looper vs RunLoop, GCD's pitfalls, how suspend/await compile into state machines, dispatchers, structured concurrency, Flow vs AsyncSequence, actors, main-thread discipline, testing, and a catalogue of race bugs. — Notes"><meta name="twitter:description" content="A side-by-side reference on concurrency for mobile: Looper vs RunLoop, GCD's pitfalls, how suspend/await compile into state machines, dispatchers, structured concurrency, Flow vs AsyncSequence, actors, main-thread discipline, testing, and a catalogue of race bugs."><meta name="twitter:image" content="https://demola.dev/og-default.png"><meta name="twitter:creator" content="@demola234"><meta name="theme-color" content="#0c0c0c"><link rel="canonical" href="https://demola.dev/notes/mobile-concurrency-kotlin-swift/"><!-- Favicon --><link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png"><link rel="icon" href="/favicon/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png"><!-- Structured data --><script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Ademola Kolawole",
+        "url": "https://demola.dev",
+        "jobTitle": "Product Engineer",
+        "knowsAbout": ["Flutter", "iOS", "Android", "Go", "Mobile Development"],
+        "sameAs": [
+          "https://github.com/demola234",
+          "https://twitter.com/demola234",
+          "https://linkedin.com/in/ademola-kolawole"
+        ]
+      }
+    </script><meta name="generator" content="Astro v5.16.11"><title>A side-by-side reference on concurrency for mobile: Looper vs RunLoop, GCD&#39;s pitfalls, how suspend/await compile into state machines, dispatchers, structured concurrency, Flow vs AsyncSequence, actors, main-thread discipline, testing, and a catalogue of race bugs. — Notes</title><link rel="stylesheet" href="/_astro/experience.BnaL4Ul7.css">
+<style>.nav-chips[data-astro-cid-afdttjsk]{display:flex;align-items:center;gap:2px;padding:16px 0;flex-wrap:wrap;border-bottom:1px solid var(--line-faint)}.nav-spacer[data-astro-cid-afdttjsk]{flex:1}.navchip[data-astro-cid-afdttjsk]{display:inline-flex;align-items:center;height:var(--control);padding:0 12px;border-radius:var(--radius-pill);font-family:var(--font-sans);font-size:13px;font-weight:500;color:var(--text-2);text-decoration:none;white-space:nowrap;transition:background-color var(--dur-state) var(--ease-out),color var(--dur-state) var(--ease-out)}.navchip[data-astro-cid-afdttjsk]:hover{background:var(--hover);color:var(--text-1)}.navchip--active[data-astro-cid-afdttjsk],.navchip--active[data-astro-cid-afdttjsk]:hover{background:var(--paper);box-shadow:inset 0 0 0 1px var(--line);color:var(--text-1)}@media(max-width:600px){.nav-spacer[data-astro-cid-afdttjsk],.navchip--right[data-astro-cid-afdttjsk]{display:none}}
+.footer[data-astro-cid-35ed7um5]{border-top:1px solid var(--line-faint);margin-top:80px;padding-block:40px}.footer__inner[data-astro-cid-35ed7um5]{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}.footer__left[data-astro-cid-35ed7um5]{display:flex;flex-direction:column;gap:6px}.footer__name[data-astro-cid-35ed7um5]{font-size:13px;font-weight:500;color:var(--text-1)}.footer__dot[data-astro-cid-35ed7um5]{color:var(--text-3)}.footer__copy[data-astro-cid-35ed7um5]{font-size:12px;color:var(--text-2)}.footer__socials[data-astro-cid-35ed7um5]{display:flex;gap:2px;flex-wrap:wrap}@media(max-width:480px){.footer__inner[data-astro-cid-35ed7um5]{flex-direction:column;align-items:flex-start}.footer__socials[data-astro-cid-35ed7um5]{margin-left:-10px}}
+.note-page[data-astro-cid-fezs4xpw]{padding-top:28px;padding-bottom:64px}.back[data-astro-cid-fezs4xpw]{margin:0 0 28px -10px}.note-head[data-astro-cid-fezs4xpw]{margin-bottom:36px}.note-head--book[data-astro-cid-fezs4xpw]{display:flex;gap:32px;align-items:flex-end}.note-book__cover[data-astro-cid-fezs4xpw]{width:160px;flex-shrink:0}.note-book__title[data-astro-cid-fezs4xpw]{font-size:clamp(30px,4vw,44px);font-weight:500;letter-spacing:-.03em;line-height:1.1;color:var(--text-1);margin:12px 0 4px}.note-book__author[data-astro-cid-fezs4xpw]{font-size:15px;color:var(--text-3);margin:0 0 14px}@media(max-width:600px){.note-head--book[data-astro-cid-fezs4xpw]{flex-direction:column;align-items:flex-start;gap:20px}.note-book__cover[data-astro-cid-fezs4xpw]{width:120px}}.note-meta[data-astro-cid-fezs4xpw]{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}.note-date[data-astro-cid-fezs4xpw]{font-size:11.2px;color:var(--text-2);margin-right:4px}.note-excerpt[data-astro-cid-fezs4xpw]{font-size:17px;line-height:1.6;max-width:680px;margin:0}.note-layout[data-astro-cid-fezs4xpw]{display:grid;grid-template-columns:1fr 240px;gap:44px;align-items:start}.note-body[data-astro-cid-fezs4xpw]{min-width:0}.note-toc[data-astro-cid-fezs4xpw]{position:sticky;top:24px;padding:14px 10px;border-radius:var(--radius-panel);background:var(--shell);box-shadow:inset 0 0 0 1px var(--line-faint)}.toc-head[data-astro-cid-fezs4xpw]{padding:0 10px;margin-bottom:8px}.note-body.prose{font-size:17px;line-height:1.75;color:var(--text-1);max-width:68ch}.note-body.prose h2{font-size:24px;font-weight:500;color:var(--text-1);letter-spacing:-.02em;margin:44px 0 14px}.note-body.prose h3{font-size:20px;font-weight:500;color:var(--text-1);margin:32px 0 10px}.note-body.prose h4{font-size:16px;font-weight:500;color:var(--text-1);margin:24px 0 8px}.note-body.prose p{margin:0 0 18px;color:var(--text-1)}.note-body.prose hr{border:none;border-top:1px solid var(--line-faint);margin:36px 0}.note-body.prose strong{color:var(--text-1);font-weight:600}.note-body.prose blockquote{margin:0 0 24px;padding:2px 0 2px 20px;border-left:1px solid var(--line-strong)}.note-body.prose blockquote p{color:var(--text-1);margin:0}.note-body.prose ul{padding-left:0;margin:0 0 20px;list-style:none;display:flex;flex-direction:column;gap:8px}.note-body.prose ul li{padding-left:16px;position:relative;color:var(--text-1)}.note-body.prose ul li:before{content:"–";position:absolute;left:0;color:var(--text-3)}.note-body.prose ol{margin:0 0 20px;list-style:decimal;padding-left:20px;display:flex;flex-direction:column;gap:8px}.note-body.prose ol li{color:var(--text-1);padding-left:4px}.note-body.prose ol li::marker{color:var(--text-3)}.note-body.prose table{width:100%;border-collapse:collapse;margin:0 0 24px;font-size:14px}.note-body.prose th{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);color:var(--text-2);font-size:12px;font-weight:500}.note-body.prose td{padding:8px 12px;border-bottom:1px solid var(--line-faint);color:var(--text-1)}.note-body.prose tr:hover td{background:var(--hover-row)}.note-body.prose img{width:100%;border-radius:var(--radius-overlay);box-shadow:inset 0 0 0 1px var(--line-faint);margin:0 0 24px}@media(max-width:1024px){.note-layout[data-astro-cid-fezs4xpw]{grid-template-columns:1fr}.note-toc[data-astro-cid-fezs4xpw]{display:none}}
+</style></head> <body> <div class="site-wrapper">  <nav class="nav-chips" data-astro-cid-afdttjsk> <a href="/" class="navchip " data-astro-cid-afdttjsk> home </a><a href="/writing" class="navchip " data-astro-cid-afdttjsk> writing </a><a href="/projects" class="navchip " data-astro-cid-afdttjsk> projects </a><a href="/experience" class="navchip " data-astro-cid-afdttjsk> experience </a><a href="/notes" class="navchip navchip--active" aria-current="page" data-astro-cid-afdttjsk> notes </a> <span class="nav-spacer" aria-hidden="true" data-astro-cid-afdttjsk></span> <a href="https://github.com/demola234" class="navchip navchip--right" target="_blank" rel="noopener noreferrer" data-astro-cid-afdttjsk> github </a><a href="https://medium.com/@ademolakolawole" class="navchip navchip--right" target="_blank" rel="noopener noreferrer" data-astro-cid-afdttjsk> medium </a><a href="https://docs.google.com/document/d/1_f1ufm9wkCCEWFMyIKFfso7bRFG-mB3YnMMTPIogMkw/edit?usp=sharing" class="navchip navchip--right" target="_blank" rel="noopener noreferrer" data-astro-cid-afdttjsk> resume ↗ </a><a href="https://youtube.com/@CodeWithDemola" class="navchip navchip--right" target="_blank" rel="noopener noreferrer" data-astro-cid-afdttjsk> youtube </a> </nav>  <div class="note-page" data-astro-cid-fezs4xpw> <a href="/notes" class="back btn-ghost btn-sm" data-astro-cid-fezs4xpw>← notes</a> <header class="note-head" data-astro-cid-fezs4xpw>  <div class="note-head__text" data-astro-cid-fezs4xpw>  <div class="note-meta" data-astro-cid-fezs4xpw> <span class="note-date mono" data-astro-cid-fezs4xpw>Tue, Dec 8, 2026</span> <span class="badge" data-astro-cid-fezs4xpw>Kotlin</span><span class="badge" data-astro-cid-fezs4xpw>Swift</span><span class="badge" data-astro-cid-fezs4xpw>Android</span><span class="badge" data-astro-cid-fezs4xpw>iOS</span><span class="badge" data-astro-cid-fezs4xpw>Concurrency</span> </div> <p class="note-excerpt text-secondary" data-astro-cid-fezs4xpw>A side-by-side reference on concurrency for mobile: Looper vs RunLoop, GCD&#39;s pitfalls, how suspend/await compile into state machines, dispatchers, structured concurrency, Flow vs AsyncSequence, actors, main-thread discipline, testing, and a catalogue of race bugs.</p> </div> </header> <div class="note-layout" data-astro-cid-fezs4xpw> <div class="note-body prose" data-astro-cid-fezs4xpw> <p>These are my notes from learning concurrency on Android (Kotlin coroutines) and iOS (GCD and Swift Concurrency) together. The two platforms solve the same problems with different names, so I wrote each idea next to its counterpart.</p>
+<hr>
+<h2 id="module-1-concurrency-vs-parallelism">Module 1: Concurrency vs Parallelism</h2>
+<p><strong>Concurrency</strong> means several tasks <em>make progress</em> during the same period of time. They may take turns on one thread, but none of them has to wait for another to finish completely before it can move forward.</p>
+<p><strong>Parallelism</strong> means several tasks <em>run at the same instant</em> on different CPU cores.</p>
+<p>Coroutines and <code>async</code>/<code>await</code> are <strong>concurrency models</strong>. They let you write sequential-looking code that doesn’t block the thread while it waits. Parallelism comes from whatever runs that code: <strong>dispatchers</strong> in Kotlin, <strong>executors</strong> in Swift.</p>
+<h3 id="failure-families">Failure families</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Family</th><th>What it looks like</th></tr></thead><tbody><tr><td><strong>Blocking</strong></td><td>ANRs, jank, hangs. The app stops responding</td></tr><tr><td><strong>Races</strong></td><td>Operations happen in an unexpected order, so state ends up wrong</td></tr><tr><td><strong>Lifecycle leaks</strong></td><td>Memory leaks, crashes from updating a screen that’s already gone</td></tr></tbody></table>
+<hr>
+<h2 id="module-2-platform-threading-primitives">Module 2: Platform Threading Primitives</h2>
+<h3 id="android-looper">Android: Looper</h3>
+<p>The main thread runs a <strong>Looper</strong> that takes messages from a queue one at a time. You post work to it with a <code>Handler</code>:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">Handler</span><span style="color:#E9E9E8">(Looper.</span><span style="color:#FFFFFF">getMainLooper</span><span style="color:#E9E9E8">()).</span><span style="color:#FFFFFF">post</span><span style="color:#E9E9E8"> { textView.text </span><span style="color:#9A9A99">=</span><span style="color:#B3B3B2"> "Done"</span><span style="color:#E9E9E8"> }</span></span></code></pre>
+<ul>
+<li><code>Dispatchers.Main</code> in coroutines is built on this Looper.</li>
+<li>Other primitives: <code>Executor</code> / <code>ExecutorService</code> thread pools, <code>HandlerThread</code>, and the locks and atomics in <code>java.util.concurrent</code>.</li>
+</ul>
+<h3 id="ios-runloop-and-gcd">iOS: RunLoop and GCD</h3>
+<p>The main thread drives a <strong>RunLoop</strong>. <strong>Grand Central Dispatch (GCD)</strong> hands it work through queues:</p>
+<ul>
+<li><code>DispatchQueue.main</code> is a serial queue that runs on the main thread.</li>
+<li><strong>Global concurrent queues</strong> are grouped by Quality of Service (QoS): <code>.userInteractive</code>, <code>.userInitiated</code>, <code>.utility</code>, <code>.background</code>.</li>
+</ul>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#E9E9E8">DispatchQueue.</span><span style="color:#FFFFFF">global</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">qos</span><span style="color:#9A9A99">:</span><span style="color:#FFFFFF"> .</span><span style="color:#E9E9E8">userInitiated</span><span style="color:#9A9A99">)</span><span style="color:#E9E9E8">.</span><span style="color:#FFFFFF">async</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> image </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> decode</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">data</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#E9E9E8">    DispatchQueue.main.</span><span style="color:#FFFFFF">async</span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> self.imageView.image </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> image </span><span style="color:#9A9A99">}</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>QoS tells the scheduler how urgent the work is. High-QoS work (<code>.userInteractive</code>, <code>.userInitiated</code>) usually goes to the performance cores. Low-QoS work (<code>.utility</code>, <code>.background</code>) usually goes to the efficiency cores.</p>
+<h3 id="side-note-cores">Side note: cores</h3>
+<p>A <strong>core</strong> is a physical processing unit on the chip. Each core runs one stream of instructions at a time. Recent iPhone chips (A-series) have 6 cores: <strong>2 performance + 4 efficiency</strong>.</p>
+<ul>
+<li><strong>P-cores</strong> are fast (above 4 GHz on the A19) and have large caches, but they use more power and produce more heat. They handle scrolling, app launch, games and video export.</li>
+<li><strong>E-cores</strong> are slower and much more power-efficient. They handle music playback, downloads, notifications and other background work.</li>
+</ul>
+<h3 id="gcds-shortcomings">GCD’s shortcomings</h3>
+<p><strong>1. Thread explosion.</strong> When a block blocks (on a semaphore, lock or synchronous I/O), its thread sits idle. To keep other queued work moving, GCD creates another thread. Submit 100 blocking blocks and GCD keeps adding threads until it hits its limit (around 64). Only 6 can actually run on a 6-core phone, so you pay for many idle threads. If the blocked threads are waiting on work that needs a free thread, nothing can run that work and the app <strong>deadlocks</strong>.</p>
+<p><strong>2. <code>DispatchQueue.main.sync</code> from the main thread.</strong> The main thread puts the block on the main queue and then waits for it to finish. The main queue is serial and only the main thread runs it, and the main thread is busy waiting. The block never runs and the app hangs.</p>
+<p>Swift Concurrency fixes this. When you call a <code>@MainActor</code> function with <code>await</code> and you’re already on the main actor, it runs right away. Otherwise the task <strong>suspends</strong> without blocking any thread and resumes when the main actor is free.</p>
+<h3 id="what-mainactor-actually-does">What <code>@MainActor</code> actually does</h3>
+<p>To understand <code>@MainActor</code> you first need <strong>actors</strong>. An actor is a type that protects its own state by letting only one piece of code access it at a time. Code outside the actor can’t touch that state directly. It has to <code>await</code>, which prevents data races.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#FFFFFF">actor</span><span style="color:#DCDCDB"> BankAccount</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    var</span><span style="color:#E9E9E8"> balance </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 0</span></span>
+<span class="line"><span style="color:#FFFFFF">    func</span><span style="color:#FFFFFF"> deposit</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">_</span><span style="color:#E9E9E8"> amount: </span><span style="color:#DCDCDB">Int</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> balance </span><span style="color:#9A9A99">+=</span><span style="color:#E9E9E8"> amount </span><span style="color:#9A9A99">}</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">let</span><span style="color:#E9E9E8"> account </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> BankAccount</span><span style="color:#9A9A99">()</span></span>
+<span class="line"><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8"> account.</span><span style="color:#FFFFFF">deposit</span><span style="color:#9A9A99">(</span><span style="color:#D2D2D1">100</span><span style="color:#9A9A99">)</span><span style="color:#7F7F7E;font-style:italic">   // ✅ hops onto the actor</span></span>
+<span class="line"><span style="color:#E9E9E8">account.</span><span style="color:#FFFFFF">deposit</span><span style="color:#9A9A99">(</span><span style="color:#D2D2D1">100</span><span style="color:#9A9A99">)</span><span style="color:#7F7F7E;font-style:italic">         // ❌ compile error outside the actor</span></span></code></pre>
+<p><code>MainActor</code> is a special <strong>global actor</strong> that Swift provides. There is one instance for the whole app, and its executor is the main dispatch queue, which the main run loop drains. Marking code <code>@MainActor</code> means it must run on the main thread, and <strong>the compiler enforces it</strong>.</p>
+<p>Why the main thread?</p>
+<ol>
+<li>UIKit, AppKit and SwiftUI are <strong>not thread-safe</strong>. They were designed to be used from one thread only.</li>
+<li>The main thread is the one that drives rendering.</li>
+</ol>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#9A9A99">@</span><span style="color:#FFFFFF">MainActor</span></span>
+<span class="line"><span style="color:#FFFFFF">final</span><span style="color:#FFFFFF"> class</span><span style="color:#DCDCDB"> ProfileViewModel</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> ObservableObject </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#9A9A99">    @</span><span style="color:#FFFFFF">Published</span><span style="color:#FFFFFF"> var</span><span style="color:#E9E9E8"> name </span><span style="color:#9A9A99">=</span><span style="color:#9A9A99"> ""</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    func</span><span style="color:#FFFFFF"> load</span><span style="color:#9A9A99">()</span><span style="color:#FFFFFF"> async</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#E9E9E8"> user </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#E9E9E8"> api.</span><span style="color:#FFFFFF">getUser</span><span style="color:#9A9A99">()</span><span style="color:#7F7F7E;font-style:italic">   // suspends, main thread is free</span></span>
+<span class="line"><span style="color:#E9E9E8">        name </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> user.name                 </span><span style="color:#7F7F7E;font-style:italic">// back on the main actor</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">func</span><span style="color:#FFFFFF"> backgroundWork</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">vm</span><span style="color:#E9E9E8">: ProfileViewModel</span><span style="color:#9A9A99">)</span><span style="color:#FFFFFF"> async</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#E9E9E8">    vm.name </span><span style="color:#9A9A99">=</span><span style="color:#9A9A99"> "</span><span style="color:#B3B3B2">Ade</span><span style="color:#9A9A99">"</span><span style="color:#7F7F7E;font-style:italic">                          // ❌ compile error: main-actor isolated</span></span>
+<span class="line"><span style="color:#FFFFFF">    await</span><span style="color:#E9E9E8"> MainActor.</span><span style="color:#FFFFFF">run</span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> vm.name </span><span style="color:#9A9A99">=</span><span style="color:#9A9A99"> "</span><span style="color:#B3B3B2">Ade</span><span style="color:#9A9A99">"</span><span style="color:#9A9A99"> }</span><span style="color:#7F7F7E;font-style:italic">  // ✅</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<h3 id="gcd--swift-concurrency">GCD → Swift Concurrency</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>GCD</th><th>Swift Concurrency</th></tr></thead><tbody><tr><td><code>DispatchQueue.main</code></td><td><code>MainActor</code></td></tr><tr><td><code>DispatchQueue.main.async { … }</code></td><td><code>await MainActor.run { … }</code> or call a <code>@MainActor</code> function</td></tr><tr><td><code>DispatchQueue.main.sync { … }</code> (deadlock risk)</td><td>No equivalent. You <code>await</code>, you never block</td></tr><tr><td>”remember to update UI on main”</td><td><code>@MainActor</code>, enforced by the compiler</td></tr></tbody></table>
+<hr>
+<h2 id="module-3-coroutines-under-the-hood">Module 3: Coroutines Under the Hood</h2>
+<p>A <code>suspend</code> function (or an <code>async</code> function in Swift) can <strong>pause</strong> at a suspension point while it waits for a result, without holding a thread.</p>
+<p>An analogy: at a restaurant, the waiter takes your order and passes it to the kitchen. They don’t stand at your table until the food is ready. They go and serve other tables, and when your food is ready, someone brings it to you and you carry on. Placing the order is the <strong>suspension point</strong>. The waiter is the thread, and it stays free while you wait.</p>
+<h3 id="the-problem-suspension-creates">The problem suspension creates</h3>
+<p>A normal function keeps its local variables on the <strong>thread’s stack</strong>. When the function returns, that stack frame is cleared and reused. With <code>await</code>, the function gives up the thread partway through, the thread goes off to run other code, and the stack frame would be overwritten. So the locals need to be stored somewhere else.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#FFFFFF">func</span><span style="color:#FFFFFF"> makeProfile</span><span style="color:#9A9A99">()</span><span style="color:#FFFFFF"> async</span><span style="color:#9A9A99"> -></span><span style="color:#E9E9E8"> Profile </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> id </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 42</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> user </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#FFFFFF"> fetchUser</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">id</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> avatar </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#FFFFFF"> fetchAvatar</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">user</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#FFFFFF">    return</span><span style="color:#FFFFFF"> Profile</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">user, avatar</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>Roughly, the compiler turns this into:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#7F7F7E;font-style:italic">// The "sticky note": everything that must survive across a pause</span></span>
+<span class="line"><span style="color:#FFFFFF">class</span><span style="color:#DCDCDB"> MakeProfileContinuation</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    var</span><span style="color:#E9E9E8"> state </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 0</span><span style="color:#7F7F7E;font-style:italic">          // the bookmark</span></span>
+<span class="line"><span style="color:#FFFFFF">    var</span><span style="color:#E9E9E8"> id </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 0</span><span style="color:#7F7F7E;font-style:italic">             // locals still needed after a pause</span></span>
+<span class="line"><span style="color:#FFFFFF">    var</span><span style="color:#E9E9E8"> user: User</span><span style="color:#9A9A99">?</span></span>
+<span class="line"><span style="color:#FFFFFF">    var</span><span style="color:#E9E9E8"> avatar: Image</span><span style="color:#9A9A99">?</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">func</span><span style="color:#FFFFFF"> makeProfile_stateMachine</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">_</span><span style="color:#E9E9E8"> c: MakeProfileContinuation</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    switch</span><span style="color:#E9E9E8"> c.state </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#FFFFFF">    case</span><span style="color:#D2D2D1"> 0</span><span style="color:#9A9A99">:</span></span>
+<span class="line"><span style="color:#E9E9E8">        c.id </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 42</span></span>
+<span class="line"><span style="color:#E9E9E8">        c.state </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 1</span></span>
+<span class="line"><span style="color:#FFFFFF">        fetchUser</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">c.</span><span style="color:#E9E9E8">id</span><span style="color:#FFFFFF">, then</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> {</span><span style="color:#FFFFFF"> result in      </span><span style="color:#7F7F7E;font-style:italic">// "when done, call me back"</span></span>
+<span class="line"><span style="color:#FFFFFF">            c.</span><span style="color:#E9E9E8">user</span><span style="color:#9A9A99"> =</span><span style="color:#FFFFFF"> result</span></span>
+<span class="line"><span style="color:#FFFFFF">            makeProfile_stateMachine</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">c</span><span style="color:#9A9A99">)</span><span style="color:#7F7F7E;font-style:italic">        // resume at state 1</span></span>
+<span class="line"><span style="color:#9A9A99">        })</span></span>
+<span class="line"><span style="color:#FFFFFF">        return</span><span style="color:#7F7F7E;font-style:italic">                                 // ← thread is released here</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    case</span><span style="color:#D2D2D1"> 1</span><span style="color:#9A9A99">:</span></span>
+<span class="line"><span style="color:#E9E9E8">        c.state </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 2</span></span>
+<span class="line"><span style="color:#FFFFFF">        fetchAvatar</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">c.</span><span style="color:#E9E9E8">user</span><span style="color:#9A9A99">!</span><span style="color:#FFFFFF">, then</span><span style="color:#9A9A99">:</span><span style="color:#9A9A99"> {</span><span style="color:#FFFFFF"> result in</span></span>
+<span class="line"><span style="color:#FFFFFF">            c.</span><span style="color:#E9E9E8">avatar</span><span style="color:#9A9A99"> =</span><span style="color:#FFFFFF"> result</span></span>
+<span class="line"><span style="color:#FFFFFF">            makeProfile_stateMachine</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">c</span><span style="color:#9A9A99">)</span><span style="color:#7F7F7E;font-style:italic">        // resume at state 2</span></span>
+<span class="line"><span style="color:#9A9A99">        })</span></span>
+<span class="line"><span style="color:#FFFFFF">        return</span><span style="color:#7F7F7E;font-style:italic">                                 // ← thread released again</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    case</span><span style="color:#D2D2D1"> 2</span><span style="color:#9A9A99">:</span></span>
+<span class="line"><span style="color:#FFFFFF">        finish</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">Profile</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">c.</span><span style="color:#E9E9E8">user</span><span style="color:#9A9A99">!</span><span style="color:#FFFFFF">, c.</span><span style="color:#E9E9E8">avatar</span><span style="color:#9A9A99">!))</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p><strong>Each suspension point becomes a state in a state machine. Locals that must survive a suspension point are stored in a heap-allocated continuation object.</strong></p>
+<h3 id="consequences">Consequences</h3>
+<ul>
+<li><strong>Suspending doesn’t block the thread.</strong> In Kotlin the function returns <code>COROUTINE_SUSPENDED</code> and the thread is free. Resuming re-enters the state machine at the saved state.</li>
+<li><strong>Coroutines are cheap.</strong> A coroutine is a small heap object, not a thread, so you can run hundreds of thousands of them.</li>
+<li><strong>A suspend function can still block</strong> if it calls blocking code (<code>Thread.sleep</code>, blocking I/O, heavy CPU loops). <code>suspend</code> doesn’t make code non-blocking. It only allows it to be.</li>
+</ul>
+<h3 id="dispatchers">Dispatchers</h3>
+<p>A dispatcher decides <strong>which thread(s)</strong> a coroutine runs and resumes on.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Dispatcher</th><th>Backed by</th><th>Use for</th></tr></thead><tbody><tr><td><code>Dispatchers.Main</code></td><td>Main Looper</td><td>UI updates</td></tr><tr><td><code>Dispatchers.Main.immediate</code></td><td>Main Looper, but runs inline if already on main</td><td>Skipping an extra trip through the queue when already on main</td></tr><tr><td><code>Dispatchers.Default</code></td><td>Pool sized to CPU cores</td><td>CPU-bound work: parsing, sorting, diffing</td></tr><tr><td><code>Dispatchers.IO</code></td><td>Elastic pool (default cap 64 threads, shares threads with Default)</td><td>Blocking I/O</td></tr><tr><td><code>.limitedParallelism(n)</code></td><td>A view over an existing dispatcher</td><td>Capping concurrency for one resource</td></tr></tbody></table>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">suspend</span><span style="color:#FFFFFF"> fun</span><span style="color:#FFFFFF"> parse</span><span style="color:#E9E9E8">(json: </span><span style="color:#DCDCDB">String</span><span style="color:#E9E9E8">): </span><span style="color:#DCDCDB">Model</span><span style="color:#9A9A99"> =</span><span style="color:#FFFFFF"> withContext</span><span style="color:#E9E9E8">(Dispatchers.Default) {</span></span>
+<span class="line"><span style="color:#E9E9E8">    Json.</span><span style="color:#FFFFFF">decodeFromString</span><span style="color:#E9E9E8">(json)</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// Cap concurrent DB queries at 4, however many coroutines ask</span></span>
+<span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> dbDispatcher </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> Dispatchers.IO.</span><span style="color:#FFFFFF">limitedParallelism</span><span style="color:#E9E9E8">(</span><span style="color:#D2D2D1">4</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">repeat</span><span style="color:#E9E9E8">(</span><span style="color:#D2D2D1">1000</span><span style="color:#E9E9E8">) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    launch</span><span style="color:#E9E9E8">(dbDispatcher) { database.</span><span style="color:#FFFFFF">query</span><span style="color:#E9E9E8">(</span><span style="color:#7F7F7E;font-style:italic">/* ... */</span><span style="color:#E9E9E8">) }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p><strong>Inject dispatchers.</strong> If you hardcode <code>Dispatchers.IO</code>, tests can’t swap in a test dispatcher, so you can’t use virtual time.</p>
+<hr>
+<h2 id="module-4-structured-concurrency-and-scope">Module 4: Structured Concurrency and Scope</h2>
+<p>Every coroutine has a <strong>parent scope</strong>:</p>
+<ul>
+<li>A scope doesn’t complete until <strong>all its children complete</strong>.</li>
+<li>Cancelling a scope <strong>cancels all its children</strong>.</li>
+<li>A child’s failure <strong>propagates to its parent</strong>.</li>
+</ul>
+<h3 id="scopes-and-their-uses">Scopes and their uses</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Scope</th><th>Lifetime</th><th>Use for</th></tr></thead><tbody><tr><td><code>viewModelScope</code></td><td>Until the ViewModel is cleared</td><td>Screen-level work</td></tr><tr><td><code>lifecycleScope</code></td><td>Until the Lifecycle is destroyed</td><td>UI work in an Activity/Fragment</td></tr><tr><td><code>rememberCoroutineScope()</code></td><td>Until the composable leaves composition</td><td>Event-driven work (click handlers)</td></tr><tr><td><code>LaunchedEffect(key)</code></td><td>Until the key changes or the composable leaves</td><td>Work tied to composition</td></tr><tr><td><code>coroutineScope { }</code></td><td>Until all children finish</td><td>Parallel decomposition inside a suspend function</td></tr><tr><td>App-level scope</td><td>Process lifetime</td><td>Work that must outlive a screen</td></tr><tr><td><code>GlobalScope</code></td><td>Never cancelled</td><td>Almost nothing (see below)</td></tr></tbody></table>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">suspend</span><span style="color:#FFFFFF"> fun</span><span style="color:#FFFFFF"> loadDashboard</span><span style="color:#E9E9E8">(): </span><span style="color:#DCDCDB">Dashboard</span><span style="color:#9A9A99"> =</span><span style="color:#FFFFFF"> coroutineScope</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#E9E9E8"> posts </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> async</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">posts</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#E9E9E8"> stories </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> async</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">stories</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">    Dashboard</span><span style="color:#E9E9E8">(posts.</span><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8">(), stories.</span><span style="color:#FFFFFF">await</span><span style="color:#E9E9E8">())</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>If <code>stories()</code> fails, <code>posts</code> is cancelled automatically and the exception propagates to the caller.</p>
+<h3 id="job-vs-supervisorjob">Job vs SupervisorJob</h3>
+<ul>
+<li><strong><code>Job</code></strong>: a child failure cancels the parent and all siblings.</li>
+<li><strong><code>SupervisorJob</code></strong>: a child failure doesn’t affect siblings.</li>
+</ul>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">supervisorScope</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">syncContacts</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">    launch</span><span style="color:#E9E9E8"> { </span><span style="color:#FFFFFF">syncPhotos</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>If <code>syncContacts()</code> fails, <code>syncPhotos()</code> keeps going.</p>
+<p><strong><code>GlobalScope</code></strong> has no parent and no lifetime. Coroutines launched in it belong to the whole process. Nothing cancels them automatically and nothing waits for them. It’s the Kotlin version of GCD’s fire-and-forget problem.</p>
+<h3 id="cancellation-is-cooperative">Cancellation is cooperative</h3>
+<p>Cancelling a coroutine <strong>sets a flag</strong>. The coroutine only stops at a suspension point or at an explicit check. A tight CPU loop needs to check for itself:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">suspend</span><span style="color:#FFFFFF"> fun</span><span style="color:#FFFFFF"> crunch</span><span style="color:#E9E9E8">(items: </span><span style="color:#DCDCDB">List</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">Item</span><span style="color:#E9E9E8">>) </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> withContext</span><span style="color:#E9E9E8">(Dispatchers.Default) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    for</span><span style="color:#E9E9E8"> (item </span><span style="color:#FFFFFF">in</span><span style="color:#E9E9E8"> items) {</span></span>
+<span class="line"><span style="color:#FFFFFF">        ensureActive</span><span style="color:#E9E9E8">()      </span><span style="color:#7F7F7E;font-style:italic">// throws if cancelled</span></span>
+<span class="line"><span style="color:#FFFFFF">        heavyCompute</span><span style="color:#E9E9E8">(item)</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Cancellation is signalled by throwing <strong><code>CancellationException</code></strong>. That makes broad catches dangerous:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#7F7F7E;font-style:italic">// ❌ swallows cancellation, so the coroutine keeps running</span></span>
+<span class="line"><span style="color:#FFFFFF">try</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">load</span><span style="color:#E9E9E8">() } </span><span style="color:#FFFFFF">catch</span><span style="color:#E9E9E8"> (e: </span><span style="color:#DCDCDB">Exception</span><span style="color:#E9E9E8">) { </span><span style="color:#FFFFFF">showError</span><span style="color:#E9E9E8">(e) }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// ❌ runCatching also catches CancellationException</span></span>
+<span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> result </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> runCatching</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">load</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// rethrow cancellation, handle the real errors</span></span>
+<span class="line"><span style="color:#FFFFFF">try</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">load</span><span style="color:#E9E9E8">() }</span></span>
+<span class="line"><span style="color:#FFFFFF">catch</span><span style="color:#E9E9E8"> (e: </span><span style="color:#DCDCDB">CancellationException</span><span style="color:#E9E9E8">) { </span><span style="color:#FFFFFF">throw</span><span style="color:#E9E9E8"> e }</span></span>
+<span class="line"><span style="color:#FFFFFF">catch</span><span style="color:#E9E9E8"> (e: </span><span style="color:#DCDCDB">IOException</span><span style="color:#E9E9E8">) { </span><span style="color:#FFFFFF">showError</span><span style="color:#E9E9E8">(e) }</span></span></code></pre>
+<h3 id="cleanup-that-must-run">Cleanup that must run</h3>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">try</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    upload</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">} </span><span style="color:#FFFFFF">finally</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    withContext</span><span style="color:#E9E9E8">(NonCancellable) {</span></span>
+<span class="line"><span style="color:#E9E9E8">        dao.</span><span style="color:#FFFFFF">markUploadInterrupted</span><span style="color:#E9E9E8">(id)</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Use <code>NonCancellable</code> only for <strong>short cleanup</strong>, never for real work.</p>
+<h3 id="exception-propagation">Exception propagation</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Builder</th><th>What happens to an exception</th></tr></thead><tbody><tr><td><code>launch</code></td><td>Propagates to the parent immediately</td></tr><tr><td><code>async</code></td><td>Stored in the <code>Deferred</code> and thrown on <code>await()</code>. Also propagates to the parent under a regular <code>Job</code></td></tr><tr><td><code>coroutineScope</code></td><td>Rethrows the first child failure to the caller</td></tr><tr><td><code>supervisorScope</code></td><td>Each child handles its own failure</td></tr></tbody></table>
+<h3 id="timeouts">Timeouts</h3>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> result </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> withTimeoutOrNull</span><span style="color:#E9E9E8">(</span><span style="color:#D2D2D1">5_000</span><span style="color:#E9E9E8">) { api.</span><span style="color:#FFFFFF">search</span><span style="color:#E9E9E8">(query) }  </span></span></code></pre>
+<hr>
+<h2 id="module-5-flow">Module 5: Flow</h2>
+<h3 id="cold-vs-hot">Cold vs hot</h3>
+<ul>
+<li><strong>Cold flow</strong> (<code>flow { }</code>, Room queries, network streams): nothing runs until someone collects, and <strong>each collector gets its own execution</strong>. It doesn’t hold a value.</li>
+<li><strong>Hot flow</strong> (<code>StateFlow</code>, <code>SharedFlow</code>): <strong>one shared stream</strong> that is active whether or not anyone is collecting. <code>StateFlow</code> always holds the latest value. Use it for UI state, events, and sharing one upstream.</li>
+</ul>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> notes: </span><span style="color:#DCDCDB">Flow</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">List</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">Note</span><span style="color:#E9E9E8">>> </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> dao.</span><span style="color:#FFFFFF">observeNotes</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">val</span><span style="color:#E9E9E8"> uiState: </span><span style="color:#DCDCDB">StateFlow</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">UiState</span><span style="color:#E9E9E8">> </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> notes</span></span>
+<span class="line"><span style="color:#E9E9E8">    .</span><span style="color:#FFFFFF">map</span><span style="color:#E9E9E8"> { UiState.</span><span style="color:#FFFFFF">Loaded</span><span style="color:#E9E9E8">(it) }</span></span>
+<span class="line"><span style="color:#E9E9E8">    .</span><span style="color:#FFFFFF">stateIn</span><span style="color:#E9E9E8">(</span></span>
+<span class="line"><span style="color:#E9E9E8">        scope </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> viewModelScope,</span></span>
+<span class="line"><span style="color:#E9E9E8">        started </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> SharingStarted.</span><span style="color:#FFFFFF">WhileSubscribed</span><span style="color:#E9E9E8">(</span><span style="color:#D2D2D1">5_000</span><span style="color:#E9E9E8">),</span></span>
+<span class="line"><span style="color:#E9E9E8">        initialValue </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> UiState.Loading,</span></span>
+<span class="line"><span style="color:#E9E9E8">    )</span></span></code></pre>
+<p><code>WhileSubscribed(5_000)</code> keeps the upstream alive for 5 seconds after the last collector leaves. That’s long enough to survive a configuration change without restarting the query.</p>
+<h3 id="concurrency-operators">Concurrency operators</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Operator</th><th>What it does</th></tr></thead><tbody><tr><td><code>map</code>, <code>filter</code></td><td>Sequential transforms</td></tr><tr><td><code>flatMapLatest</code></td><td>Cancels the previous inner flow when a new value arrives. Ideal for search-as-you-type</td></tr><tr><td><code>flatMapMerge</code></td><td>Runs inner flows concurrently</td></tr><tr><td><code>debounce</code></td><td>Waits for a quiet period</td></tr><tr><td><code>distinctUntilChanged</code></td><td>Skips repeated values</td></tr><tr><td><code>conflate</code></td><td>Drops intermediate values if the collector is slow</td></tr><tr><td><code>buffer</code></td><td>Lets the producer and collector run at different speeds</td></tr><tr><td><code>flowOn(dispatcher)</code></td><td>Runs <strong>upstream</strong> operators on another dispatcher</td></tr><tr><td><code>combine</code></td><td>Latest value from several flows</td></tr></tbody></table>
+<p><strong>Rule of thumb:</strong> UI <strong>state</strong> goes in <code>StateFlow</code>. One-off <strong>events</strong> (snackbar, navigation) go in <code>SharedFlow</code> or a <code>Channel</code>. A <code>Channel</code> delivers each event exactly once, to <strong>one</strong> collector.</p>
+<hr>
+<h2 id="module-6-swift-concurrency">Module 6: Swift Concurrency</h2>
+<h3 id="asyncawait-and-tasks">async/await and tasks</h3>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#FFFFFF">func</span><span style="color:#FFFFFF"> loadProfile</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">id</span><span style="color:#E9E9E8">: </span><span style="color:#DCDCDB">String</span><span style="color:#9A9A99">)</span><span style="color:#FFFFFF"> async</span><span style="color:#FFFFFF"> throws</span><span style="color:#9A9A99"> -></span><span style="color:#E9E9E8"> Profile </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> user </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> try</span><span style="color:#FFFFFF"> await</span><span style="color:#E9E9E8"> api.</span><span style="color:#FFFFFF">user</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">id</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#FFFFFF">    let</span><span style="color:#E9E9E8"> avatar </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> try</span><span style="color:#FFFFFF"> await</span><span style="color:#E9E9E8"> api.</span><span style="color:#FFFFFF">avatar</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">user</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#FFFFFF">    return</span><span style="color:#FFFFFF"> Profile</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">user</span><span style="color:#9A9A99">:</span><span style="color:#FFFFFF"> user, avatar</span><span style="color:#9A9A99">:</span><span style="color:#FFFFFF"> avatar</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p>As in Kotlin, async functions are split at <code>await</code> points. They run on a <strong>cooperative thread pool</strong> with roughly one thread per core. The runtime’s rule is that tasks must always make forward progress and <strong>must never block a thread in the cooperative pool</strong>. With so few threads, one blocked thread hurts the whole app.</p>
+<h3 id="kinds-of-task">Kinds of task</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Construct</th><th>Inherits</th><th>Use for</th></tr></thead><tbody><tr><td><code>async let</code></td><td>Priority, task-locals (structured child)</td><td>A fixed number of concurrent child operations</td></tr><tr><td><code>withTaskGroup</code></td><td>Same as <code>async let</code></td><td>A dynamic number of children</td></tr><tr><td><code>Task { }</code></td><td>Actor context, priority, task-locals</td><td>Bridging from sync code</td></tr><tr><td><code>Task.detached { }</code></td><td>Nothing</td><td>Rarely the right choice</td></tr><tr><td><code>.task { }</code> modifier</td><td>Main actor. Cancelled when the view disappears</td><td>Loading data for a view</td></tr></tbody></table>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#FFFFFF">func</span><span style="color:#FFFFFF"> loadDashboard</span><span style="color:#9A9A99">()</span><span style="color:#FFFFFF"> async</span><span style="color:#FFFFFF"> throws</span><span style="color:#9A9A99"> -></span><span style="color:#E9E9E8"> Dashboard </span><span style="color:#9A9A99">{</span></span>
+<span class="line"><span style="color:#FFFFFF">    async</span><span style="color:#FFFFFF"> let</span><span style="color:#E9E9E8"> posts </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> api.</span><span style="color:#FFFFFF">posts</span><span style="color:#9A9A99">()</span></span>
+<span class="line"><span style="color:#FFFFFF">    async</span><span style="color:#FFFFFF"> let</span><span style="color:#E9E9E8"> stories </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> api.</span><span style="color:#FFFFFF">stories</span><span style="color:#9A9A99">()</span></span>
+<span class="line"><span style="color:#FFFFFF">    return</span><span style="color:#FFFFFF"> try</span><span style="color:#FFFFFF"> await</span><span style="color:#FFFFFF"> Dashboard</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">posts</span><span style="color:#9A9A99">:</span><span style="color:#FFFFFF"> posts, stories</span><span style="color:#9A9A99">:</span><span style="color:#FFFFFF"> stories</span><span style="color:#9A9A99">)</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<h3 id="asyncsequence">AsyncSequence</h3>
+<p><code>AsyncSequence</code> is Swift’s counterpart to <code>Flow</code>. You consume it with <code>for try await value in sequence</code>. <code>AsyncStream</code> builds one from callback-based APIs.</p>
+<h3 id="actors-isolation-and-sendable">Actors, isolation and Sendable</h3>
+<p>An actor protects its mutable state by letting <strong>only one task at a time</strong> run on it.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#FFFFFF">actor</span><span style="color:#DCDCDB"> ImageCache</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    private</span><span style="color:#FFFFFF"> var</span><span style="color:#E9E9E8"> storage: </span><span style="color:#9A9A99">[</span><span style="color:#E9E9E8">URL</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> UIImage</span><span style="color:#9A9A99">]</span><span style="color:#9A9A99"> =</span><span style="color:#E9E9E8"> [</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8">]</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    func</span><span style="color:#FFFFFF"> image</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">for</span><span style="color:#E9E9E8"> url: URL</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> -></span><span style="color:#E9E9E8"> UIImage</span><span style="color:#9A9A99">?</span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> storage</span><span style="color:#9A9A99">[</span><span style="color:#E9E9E8">url</span><span style="color:#9A9A99">]</span><span style="color:#9A9A99"> }</span></span>
+<span class="line"><span style="color:#FFFFFF">    func</span><span style="color:#FFFFFF"> insert</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">_</span><span style="color:#E9E9E8"> image: UIImage, </span><span style="color:#FFFFFF">for</span><span style="color:#E9E9E8"> url: URL</span><span style="color:#9A9A99">)</span><span style="color:#9A9A99"> {</span><span style="color:#E9E9E8"> storage</span><span style="color:#9A9A99">[</span><span style="color:#E9E9E8">url</span><span style="color:#9A9A99">]</span><span style="color:#9A9A99"> =</span><span style="color:#E9E9E8"> image </span><span style="color:#9A9A99">}</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">let</span><span style="color:#E9E9E8"> cached </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#E9E9E8"> cache.image</span><span style="color:#9A9A99">(</span><span style="color:#FFFFFF">for</span><span style="color:#9A9A99">:</span><span style="color:#FFFFFF"> url</span><span style="color:#9A9A99">)</span></span></code></pre>
+<p>Annotate UI types and view models with <code>@MainActor</code>:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="swift"><code><span class="line"><span style="color:#9A9A99">@</span><span style="color:#FFFFFF">MainActor</span></span>
+<span class="line"><span style="color:#9A9A99">@</span><span style="color:#FFFFFF">Observable</span></span>
+<span class="line"><span style="color:#FFFFFF">final</span><span style="color:#FFFFFF"> class</span><span style="color:#DCDCDB"> FeedViewModel</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    var</span><span style="color:#E9E9E8"> items: </span><span style="color:#9A9A99">[</span><span style="color:#E9E9E8">Item</span><span style="color:#9A9A99">]</span><span style="color:#9A9A99"> =</span><span style="color:#E9E9E8"> []</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    func</span><span style="color:#FFFFFF"> refresh</span><span style="color:#9A9A99">()</span><span style="color:#FFFFFF"> async</span><span style="color:#9A9A99"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">        let</span><span style="color:#E9E9E8"> fresh </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#E9E9E8"> repo.</span><span style="color:#FFFFFF">fetch</span><span style="color:#9A9A99">()</span><span style="color:#7F7F7E;font-style:italic">   // runs off the main actor</span></span>
+<span class="line"><span style="color:#E9E9E8">        items </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> fresh                    </span><span style="color:#7F7F7E;font-style:italic">// back on main</span></span>
+<span class="line"><span style="color:#9A9A99">    }</span></span>
+<span class="line"><span style="color:#9A9A99">}</span></span></code></pre>
+<p><strong><code>Sendable</code></strong> marks types that are safe to pass across isolation boundaries (between actors or tasks). Value types whose members are all Sendable, immutable final classes, and actors are all Sendable.</p>
+<blockquote>
+<p><strong>Watch out for actor reentrancy.</strong> An actor only guarantees one task at a time <em>between</em> <code>await</code>s. While it’s suspended, another call can run and change its state. Always re-check state after an <code>await</code>.</p>
+</blockquote>
+<hr>
+<h2 id="module-7-shared-mutable-state">Module 7: Shared Mutable State</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Mechanism</th><th>Kotlin</th><th>Swift</th></tr></thead><tbody><tr><td>Mutual exclusion</td><td><code>Mutex</code> (coroutines), <code>synchronized</code>, <code>ReentrantLock</code></td><td>Actor isolation, <code>Mutex</code> (Synchronization)</td></tr><tr><td>Visibility of a single field</td><td><code>@Volatile</code></td><td>Atomics</td></tr><tr><td>Atomic read-modify-write</td><td><code>AtomicInteger</code>, <code>AtomicReference</code>, <code>MutableStateFlow.update</code></td><td><code>Atomic&#x3C;Int></code></td></tr><tr><td>Thread confinement</td><td>Single-threaded dispatcher, <code>limitedParallelism(1)</code></td><td>Actor, <code>@MainActor</code>, serial queue</td></tr></tbody></table>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">private</span><span style="color:#FFFFFF"> val</span><span style="color:#E9E9E8"> _state </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> MutableStateFlow</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">State</span><span style="color:#E9E9E8">())</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// Atomic compare-and-set loop: no lost updates</span></span>
+<span class="line"><span style="color:#FFFFFF">fun</span><span style="color:#FFFFFF"> increment</span><span style="color:#E9E9E8">() </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> _state.</span><span style="color:#FFFFFF">update</span><span style="color:#E9E9E8"> { it.</span><span style="color:#FFFFFF">copy</span><span style="color:#E9E9E8">(count </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> it.count </span><span style="color:#9A9A99">+</span><span style="color:#D2D2D1"> 1</span><span style="color:#E9E9E8">) }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// synchronized blocks the thread, and you can't suspend inside it</span></span>
+<span class="line"><span style="color:#FFFFFF">synchronized</span><span style="color:#E9E9E8">(lock) { cache.</span><span style="color:#FFFFFF">put</span><span style="color:#E9E9E8">(key, </span><span style="color:#FFFFFF">value</span><span style="color:#E9E9E8">) }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// Mutex suspends instead of blocking, so suspend calls are allowed inside</span></span>
+<span class="line"><span style="color:#E9E9E8">mutex.</span><span style="color:#FFFFFF">withLock</span><span style="color:#E9E9E8"> { api.</span><span style="color:#FFFFFF">call</span><span style="color:#E9E9E8">() }</span></span></code></pre>
+<h3 id="detecting-races">Detecting races</h3>
+<ul>
+<li><strong>Thread Sanitizer (TSan)</strong>: a checkbox in the Xcode scheme’s diagnostics.</li>
+<li><strong>Swift 6 strict concurrency</strong>: catches many data races <strong>at compile time</strong>.</li>
+<li><strong>Stress tests</strong>: run the suspicious operation thousands of times concurrently.</li>
+<li><strong>Lincheck</strong> (JVM): systematically tests concurrent data structures.</li>
+</ul>
+<hr>
+<h2 id="module-8-main-thread-discipline">Module 8: Main-Thread Discipline</h2>
+<h3 id="what-doesnt-belong-on-the-main-thread">What doesn’t belong on the main thread</h3>
+<ol>
+<li>Disk I/O, including “tiny” reads from SharedPreferences/UserDefaults, large files, and DB queries</li>
+<li>Network calls</li>
+<li>JSON parsing of non-trivial payloads</li>
+<li>Image decoding and resizing</li>
+<li>Cryptography and hashing large data</li>
+<li>Acquiring a lock that a background thread might hold</li>
+<li>Synchronous IPC to a system service that may be slow</li>
+</ol>
+<h3 id="detection-tools">Detection tools</h3>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">if</span><span style="color:#E9E9E8"> (BuildConfig.DEBUG) {</span></span>
+<span class="line"><span style="color:#E9E9E8">    StrictMode.</span><span style="color:#FFFFFF">setThreadPolicy</span><span style="color:#E9E9E8">(</span></span>
+<span class="line"><span style="color:#E9E9E8">        StrictMode.ThreadPolicy.</span><span style="color:#FFFFFF">Builder</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">            .</span><span style="color:#FFFFFF">detectDiskReads</span><span style="color:#E9E9E8">().</span><span style="color:#FFFFFF">detectDiskWrites</span><span style="color:#E9E9E8">().</span><span style="color:#FFFFFF">detectNetwork</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">            .</span><span style="color:#FFFFFF">penaltyLog</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">            .</span><span style="color:#FFFFFF">build</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">    )</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>On iOS:</p>
+<ul>
+<li><strong>Main Thread Checker</strong>: flags UIKit/AppKit calls made off the main thread.</li>
+<li><strong>Hang detection</strong>: Xcode’s hang reports and the Instruments <em>Hangs</em> template.</li>
+<li><strong>MetricKit</strong>: <code>MXHangDiagnostic</code> for field data.</li>
+<li><strong>Runtime assertions</strong>: <code>dispatchPrecondition(condition: .onQueue(.main))</code> and <code>MainActor.assertIsolated()</code>.</li>
+</ul>
+<h3 id="hidden-main-thread-blockers">Hidden main-thread blockers</h3>
+<ul>
+<li>SDK initialisation at startup in <code>Application.onCreate</code> / <code>didFinishLaunching</code></li>
+<li>Lazy properties that hit the disk on first access, when that first access happens in a UI callback</li>
+<li>Synchronous waits on async work: <code>runBlocking</code> on main, <code>semaphore.wait()</code> on main</li>
+<li>Binder calls to system services during scroll</li>
+</ul>
+<hr>
+<h2 id="module-9-testing-concurrent-code">Module 9: Testing Concurrent Code</h2>
+<h3 id="kotlin-virtual-time">Kotlin: virtual time</h3>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#DCDCDB">@Test</span></span>
+<span class="line"><span style="color:#FFFFFF">fun</span><span style="color:#FFFFFF"> debouncedSearch_onlyQueriesOnce</span><span style="color:#E9E9E8">() </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> runTest</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#E9E9E8"> api </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> FakeSearchApi</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#FFFFFF">    val</span><span style="color:#E9E9E8"> vm </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> SearchViewModel</span><span style="color:#E9E9E8">(api, dispatcher </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> StandardTestDispatcher</span><span style="color:#E9E9E8">(testScheduler))</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E9E9E8">    vm.</span><span style="color:#FFFFFF">onQuery</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">"k"</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"><span style="color:#E9E9E8">    vm.</span><span style="color:#FFFFFF">onQuery</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">"ko"</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"><span style="color:#E9E9E8">    vm.</span><span style="color:#FFFFFF">onQuery</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">"kot"</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    advanceTimeBy</span><span style="color:#E9E9E8">(</span><span style="color:#D2D2D1">299</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"><span style="color:#FFFFFF">    assertEquals</span><span style="color:#E9E9E8">(</span><span style="color:#D2D2D1">0</span><span style="color:#E9E9E8">, api.calls)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">    advanceUntilIdle</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#FFFFFF">    assertEquals</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">listOf</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">"kot"</span><span style="color:#E9E9E8">), api.queries)</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>No real waiting happens. The test scheduler moves a virtual clock forward.</p>
+<h3 id="swift">Swift</h3>
+<ul>
+<li>Swift Testing and XCTest both support <code>async</code> test functions.</li>
+<li><strong>Inject a clock</strong> (<code>any Clock&#x3C;Duration></code>) instead of calling <code>Task.sleep</code> directly, so tests can use a controllable clock.</li>
+<li>Avoid timing-based sleeps in tests. Await an explicit signal or use <code>confirmation</code>.</li>
+<li>Run the suite under Thread Sanitizer in CI periodically.</li>
+</ul>
+<h3 id="testing-interleavings">Testing interleavings</h3>
+<p>Most concurrency bugs only show up under particular interleavings:</p>
+<ul>
+<li>Run the same operation concurrently N times and <strong>assert invariants</strong> afterwards.</li>
+<li>Use a fake that <strong>suspends at a point you control</strong>, so you can force a specific ordering.</li>
+<li>Randomise the ordering with a seed and <strong>print the seed on failure</strong> so the failure can be reproduced.</li>
+</ul>
+<hr>
+<h2 id="race-condition-catalogue">Race-Condition Catalogue</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>#</th><th>Bug</th><th>Symptom</th><th>Fix</th></tr></thead><tbody><tr><td>1</td><td>Swallowed <code>CancellationException</code></td><td>Work continues after the screen closes; zombie retries</td><td>Rethrow it; avoid <code>runCatching</code> in coroutines</td></tr><tr><td>2</td><td>Lost update on shared state</td><td>Counters off, toggles flip back</td><td><code>update {}</code>, an actor, or confinement</td></tr><tr><td>3</td><td>Actor reentrancy</td><td>Duplicate downloads, double charges</td><td>Store in-flight tasks; re-check state after <code>await</code></td></tr><tr><td>4</td><td>Stale response overwrites fresh</td><td>Old search results replace new ones</td><td><code>flatMapLatest</code>; cancel the previous task; compare request IDs</td></tr><tr><td>5</td><td>UI update after destroy</td><td>Crash updating a detached view</td><td>Lifecycle-aware collection; structured scopes</td></tr><tr><td>6</td><td>Double-tap double action</td><td>Two orders, two navigations</td><td>Disable while in flight; idempotency keys; single-flight</td></tr><tr><td>7</td><td>Main-thread deadlock</td><td>Frozen app, no crash</td><td>Never block main while waiting for work that needs main</td></tr><tr><td>8</td><td>Leaked listener</td><td>Battery drain, memory growth</td><td><code>awaitClose</code> / <code>onTermination</code> cleanup</td></tr><tr><td>9</td><td>Unbounded parallelism</td><td>Rate limits, OOM from 500 concurrent image decodes</td><td><code>limitedParallelism</code>; semaphore-style limits in task groups</td></tr><tr><td>10</td><td>Initialisation race</td><td>Crash on cold start only</td><td>Initialise once, behind a lock or a thread-safe lazy holder</td></tr><tr><td>11</td><td>Collecting in the background</td><td>Wasted work, crashes when the UI isn’t attached</td><td><code>repeatOnLifecycle</code>, <code>collectAsStateWithLifecycle</code>, <code>.task</code></td></tr><tr><td>12</td><td>Continuation never resumed</td><td>Screen hangs, task leaks</td><td>Resume on every path, including errors and cancellation</td></tr></tbody></table> </div> <aside class="note-toc" data-astro-cid-fezs4xpw> <div class="toc-head section-label" data-astro-cid-fezs4xpw>On this page</div> <nav data-astro-cid-fezs4xpw> <a href="#module-1-concurrency-vs-parallelism" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Module 1: Concurrency vs Parallelism</a><a href="#failure-families" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Failure families</a><a href="#module-2-platform-threading-primitives" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Module 2: Platform Threading Primitives</a><a href="#android-looper" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Android: Looper</a><a href="#ios-runloop-and-gcd" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>iOS: RunLoop and GCD</a><a href="#side-note-cores" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Side note: cores</a><a href="#gcds-shortcomings" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>GCD’s shortcomings</a><a href="#what-mainactor-actually-does" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>What @MainActor actually does</a><a href="#gcd--swift-concurrency" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>GCD → Swift Concurrency</a><a href="#module-3-coroutines-under-the-hood" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Module 3: Coroutines Under the Hood</a><a href="#the-problem-suspension-creates" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>The problem suspension creates</a><a href="#consequences" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Consequences</a><a href="#dispatchers" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Dispatchers</a><a href="#module-4-structured-concurrency-and-scope" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Module 4: Structured Concurrency and Scope</a><a href="#scopes-and-their-uses" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Scopes and their uses</a><a href="#job-vs-supervisorjob" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Job vs SupervisorJob</a><a href="#cancellation-is-cooperative" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Cancellation is cooperative</a><a href="#cleanup-that-must-run" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Cleanup that must run</a><a href="#exception-propagation" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Exception propagation</a><a href="#timeouts" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Timeouts</a><a href="#module-5-flow" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Module 5: Flow</a><a href="#cold-vs-hot" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Cold vs hot</a><a href="#concurrency-operators" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Concurrency operators</a><a href="#module-6-swift-concurrency" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Module 6: Swift Concurrency</a><a href="#asyncawait-and-tasks" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>async/await and tasks</a><a href="#kinds-of-task" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Kinds of task</a><a href="#asyncsequence" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>AsyncSequence</a><a href="#actors-isolation-and-sendable" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Actors, isolation and Sendable</a><a href="#module-7-shared-mutable-state" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Module 7: Shared Mutable State</a><a href="#detecting-races" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Detecting races</a><a href="#module-8-main-thread-discipline" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Module 8: Main-Thread Discipline</a><a href="#what-doesnt-belong-on-the-main-thread" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>What doesn’t belong on the main thread</a><a href="#detection-tools" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Detection tools</a><a href="#hidden-main-thread-blockers" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Hidden main-thread blockers</a><a href="#module-9-testing-concurrent-code" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Module 9: Testing Concurrent Code</a><a href="#kotlin-virtual-time" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Kotlin: virtual time</a><a href="#swift" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Swift</a><a href="#testing-interleavings" class="tocitem toc-depth-3" data-astro-cid-fezs4xpw>Testing interleavings</a><a href="#race-condition-catalogue" class="tocitem toc-depth-2" data-astro-cid-fezs4xpw>Race-Condition Catalogue</a> </nav> </aside> </div> </div> <footer class="footer" data-astro-cid-35ed7um5> <div class="footer__inner" data-astro-cid-35ed7um5> <div class="footer__left" data-astro-cid-35ed7um5> <span class="footer__name mono" data-astro-cid-35ed7um5>ademola<span class="footer__dot" data-astro-cid-35ed7um5>.</span></span> <p class="footer__copy text-secondary" data-astro-cid-35ed7um5>
+&copy; 2026 Ademola Kolawole.
+</p> </div> <nav class="footer__socials" aria-label="Social links" data-astro-cid-35ed7um5> <a href="https://github.com/demola234" target="_blank" rel="noopener noreferrer" class="footer__social-link btn-ghost btn-sm" data-astro-cid-35ed7um5> GitHub </a><a href="https://linkedin.com/in/ademola-kolawole" target="_blank" rel="noopener noreferrer" class="footer__social-link btn-ghost btn-sm" data-astro-cid-35ed7um5> LinkedIn </a><a href="https://twitter.com/demola234" target="_blank" rel="noopener noreferrer" class="footer__social-link btn-ghost btn-sm" data-astro-cid-35ed7um5> Twitter </a><a href="https://medium.com/@ademolakolawole" target="_blank" rel="noopener noreferrer" class="footer__social-link btn-ghost btn-sm" data-astro-cid-35ed7um5> Medium </a> </nav> </div> </footer>   </div> <script type="module">const r='a[href], button, [role="button"], .seg, summary';let n=null;function c(t){n??=new AudioContext,n.state==="suspended"&&n.resume();const e=n.currentTime,a=n.createOscillator(),i=n.createGain();a.type="sine",a.frequency.setValueAtTime(t,e),a.frequency.exponentialRampToValueAtTime(t*.55,e+.04),i.gain.setValueAtTime(1e-4,e),i.gain.exponentialRampToValueAtTime(.06,e+.004),i.gain.exponentialRampToValueAtTime(1e-4,e+.045),a.connect(i).connect(n.destination),a.start(e),a.stop(e+.05)}function o(t){c(t.closest(".glass")?520:1250)}function s(t){const e=t.target?.closest?.(r);return!e||e.matches(':disabled, [aria-disabled="true"]')?null:e}document.addEventListener("pointerdown",t=>{if(t.button!==0)return;const e=s(t);e&&o(e)},{capture:!0,passive:!0});document.addEventListener("click",t=>{if(t.detail!==0)return;const e=s(t);e&&o(e)},{capture:!0});</script> </body> </html>  <script type="module">const g={js:"JavaScript",ts:"TypeScript",dart:"Dart",go:"Go",golang:"Go",py:"Python",python:"Python",kt:"Kotlin",swift:"Swift",rust:"Rust",sh:"Shell",bash:"Shell",yaml:"YAML",yml:"YAML",json:"JSON",sql:"SQL",toml:"TOML",dockerfile:"Dockerfile",plaintext:"",text:""};document.querySelectorAll(".note-body pre").forEach(n=>{const e=n.querySelector("code");if(!e)return;const o=(Array.from(e.classList).find(t=>/^(language|lang)-/.test(t))??"").replace(/^(language|lang)-/,"").toLowerCase(),c=g[o]??(o?o.toUpperCase():""),h=(e.textContent??"").split(`
+`).filter((t,a,p)=>a<p.length-1||p[a]!=="").length||1,u=Array.from({length:h},(t,a)=>a+1).join(`
+`),r=document.createElement("div");r.className="code-block";const s=document.createElement("div");s.className="code-chrome",s.innerHTML=`
+      <span class="code-dot" style="background:#ff5f56"></span>
+      <span class="code-dot" style="background:#ffbd2e"></span>
+      <span class="code-dot" style="background:#27c93f"></span>
+      <span class="code-filename">${c?`${c.toLowerCase()} snippet`:"code"}</span>
+      ${c?`<span class="code-lang">${c}</span>`:""}
+      <button class="code-copy" aria-label="Copy">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        copy
+      </button>`,s.querySelector(".code-copy").addEventListener("click",async()=>{const t=s.querySelector(".code-copy");await navigator.clipboard.writeText(e.textContent??""),t.innerHTML='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> copied!',t.classList.add("copied"),setTimeout(()=>{t.innerHTML='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> copy',t.classList.remove("copied")},2200)});const l=document.createElement("div");l.className="code-inner";const d=document.createElement("div");d.className="code-lines",d.textContent=u,l.appendChild(d),l.appendChild(n.cloneNode(!0)),r.appendChild(s),r.appendChild(l),n.replaceWith(r)});const m=document.querySelectorAll(".tocitem");if(m.length){const n=new IntersectionObserver(e=>e.forEach(i=>{const o=document.querySelector(`.tocitem[href="#${i.target.id}"]`);o&&o.classList.toggle("active",i.isIntersecting)}),{rootMargin:"0px 0px -60% 0px"});document.querySelectorAll("h2[id],h3[id],h4[id]").forEach(e=>n.observe(e))}</script>
