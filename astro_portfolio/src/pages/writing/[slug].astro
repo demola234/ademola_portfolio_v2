@@ -812,7 +812,9 @@ const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
           titleColor: '#e9e9e8',
         },
       });
-      mermaid.run({ nodes: mermaidBlocks });
+      mermaid
+        .run({ nodes: mermaidBlocks })
+        .catch((e: { str?: string; message?: string }) => console.error('mermaid:', e?.str ?? e?.message ?? e));
     });
   }
 

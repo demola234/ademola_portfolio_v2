@@ -1,0 +1,558 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="index, follow"><meta name="author" content="Ademola Kolawole"><meta name="description" content="Everything that happens between runApp() and pixels on the glass: the widget, element and render trees, how setState schedules a frame, layout by constraints, painting into layers, the engine's threads, Impeller, isolates and platform channels."><meta name="keywords" content="Ademola Kolawole, Product Engineer, Platform Engineer, Software Engineer, Mobile Developer, Flutter, iOS, Android, Go, Portfolio"><!-- Open Graph --><meta property="og:title" content="Flutter Internals: A Deep Dive — Ademola Kolawole"><meta property="og:description" content="Everything that happens between runApp() and pixels on the glass: the widget, element and render trees, how setState schedules a frame, layout by constraints, painting into layers, the engine's threads, Impeller, isolates and platform channels."><meta property="og:url" content="https://demola.dev/writing/flutter-internals-deep-dive/"><meta property="og:type" content="article"><meta property="og:image" content="https://demola.dev/og-default.png"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="Ademola Kolawole"><!-- Twitter --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Flutter Internals: A Deep Dive — Ademola Kolawole"><meta name="twitter:description" content="Everything that happens between runApp() and pixels on the glass: the widget, element and render trees, how setState schedules a frame, layout by constraints, painting into layers, the engine's threads, Impeller, isolates and platform channels."><meta name="twitter:image" content="https://demola.dev/og-default.png"><meta name="twitter:creator" content="@demola234"><meta name="theme-color" content="#0c0c0c"><link rel="canonical" href="https://demola.dev/writing/flutter-internals-deep-dive/"><!-- Favicon --><link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png"><link rel="icon" href="/favicon/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png"><!-- Structured data --><script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Ademola Kolawole",
+        "url": "https://demola.dev",
+        "jobTitle": "Product Engineer",
+        "knowsAbout": ["Flutter", "iOS", "Android", "Go", "Mobile Development"],
+        "sameAs": [
+          "https://github.com/demola234",
+          "https://twitter.com/demola234",
+          "https://linkedin.com/in/ademola-kolawole"
+        ]
+      }
+    </script><meta name="generator" content="Astro v5.16.11"><title>Flutter Internals: A Deep Dive — Ademola Kolawole</title><link rel="stylesheet" href="/_astro/experience.BnaL4Ul7.css">
+<link rel="stylesheet" href="/_astro/_slug_.EoelrLLk.css"></head> <body> <div class="site-wrapper">   <div class="art-statusbar" data-astro-cid-jxnjfbl4> <a href="/writing" class="art-back mono" data-astro-cid-jxnjfbl4>← demola.dev / writing</a> <span class="art-read mono" data-astro-cid-jxnjfbl4>24 min read</span> </div>  <div class="share-bar" data-astro-cid-jxnjfbl4>   <span class="share-divider" aria-hidden="true" data-astro-cid-jxnjfbl4></span> <span class="share-label" data-astro-cid-jxnjfbl4>Share</span> <a href="https://twitter.com/intent/tweet?text=Flutter%20Internals%3A%20A%20Deep%20Dive&url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fflutter-internals-deep-dive" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on X" data-astro-cid-jxnjfbl4>X</a> <a href="https://linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fflutter-internals-deep-dive" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on LinkedIn" data-astro-cid-jxnjfbl4>in</a> <a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fdemola.dev%2Fwriting%2Fflutter-internals-deep-dive" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on Facebook" data-astro-cid-jxnjfbl4>f</a> <button onclick="navigator.clipboard.writeText(window.location.href)" class="btn-ghost btn-icon share-icon" aria-label="Copy link" data-astro-cid-jxnjfbl4>⧉</button> </div>  <header class="art-header" data-astro-cid-jxnjfbl4> <div class="art-tags" data-astro-cid-jxnjfbl4> <span class="badge" data-astro-cid-jxnjfbl4>flutter</span><span class="badge" data-astro-cid-jxnjfbl4>dart</span><span class="badge" data-astro-cid-jxnjfbl4>internals</span><span class="badge" data-astro-cid-jxnjfbl4>performance</span> </div> <h1 class="art-title" data-astro-cid-jxnjfbl4>Flutter Internals: A Deep Dive</h1> <div class="art-meta mono" data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>Everything that happens between runApp() and pixels on the glass: the widget, element and render trees, how setState schedules a frame, layout by constraints, painting into layers, the engine&#39;s threads, Impeller, isolates and platform channels.</span> <span data-astro-cid-jxnjfbl4>·</span> <span data-astro-cid-jxnjfbl4>Wed, Dec 9, 2026</span> </div> <!-- byline --> <div class="art-byline" data-astro-cid-jxnjfbl4> <div class="byline-avatar" data-astro-cid-jxnjfbl4> <img src="/memoji.png" alt="Ademola" style="width:100%;transform:scale(1.4) translateY(4px)" data-astro-cid-jxnjfbl4> </div> <div style="flex:1" data-astro-cid-jxnjfbl4> <div class="byline-name" data-astro-cid-jxnjfbl4>Ademola Kolawole</div> <div class="byline-role" data-astro-cid-jxnjfbl4>Product Engineer · Mobile &amp; Platform</div> </div> </div> </header>   <div class="art-layout" data-astro-cid-jxnjfbl4> <article class="art-body prose" data-astro-cid-jxnjfbl4> <p>Most Flutter developers can build a screen in an afternoon. Far fewer can explain why a <code>const</code> constructor makes a rebuild cheaper, why a list loses its state when you reorder it, or why an animation janks even though your <code>build()</code> method is tiny.</p>
+<p>All of those questions have the same answer: you need to know what Flutter does with your widgets after <code>build()</code> returns. This article follows a frame from <code>runApp()</code> all the way to pixels on the screen, one layer at a time.</p>
+<p>We’ll use one picture throughout. Flutter is a <strong>construction company</strong> building a house that gets redesigned sixty times a second.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Real thing</th><th>In the construction company</th></tr></thead><tbody><tr><td>Widget</td><td>A blueprint. Cheap paper, thrown away and redrawn constantly</td></tr><tr><td>Element</td><td>The site manager who remembers what’s actually built and compares blueprints</td></tr><tr><td>RenderObject</td><td>The building itself: walls that are measured, placed and painted</td></tr><tr><td>Layer</td><td>A photo of part of the building, kept so it doesn’t need repainting</td></tr><tr><td>Engine</td><td>The print shop that turns the photos into a picture on the glass</td></tr><tr><td>Isolate</td><td>A separate office with its own staff and its own filing cabinets</td></tr><tr><td>Platform channel</td><td>The mail room that sends letters to the city council (Android and iOS)</td></tr></tbody></table>
+<p>If you remember the table, you’ll remember the article.</p>
+<h2 id="part-1-flutter-is-two-programs-stacked-on-top-of-each-other">Part 1: Flutter is two programs stacked on top of each other</h2>
+<p>Flutter is split into a <strong>framework</strong>, written in Dart, and an <strong>engine</strong>, written mostly in C++.</p>
+<pre><code class="language-mermaid">flowchart TB
+    subgraph FW["Framework (Dart): your code lives here"]
+        W["Widgets: Material, Cupertino, your screens"]
+        R["Rendering: layout and painting"]
+        F["Foundation: animation, gestures, scheduling"]
+    end
+    subgraph EN["Engine (C++)"]
+        I["Impeller: turns drawing commands into GPU work"]
+        D["Dart runtime, text layout, platform channels"]
+    end
+    subgraph EM["Embedder (Kotlin/Java, Swift/Obj-C, C++)"]
+        P["Android, iOS, web, desktop: the window, input events, vsync"]
+    end
+    FW --> EN --> EM
+</code></pre>
+<ul>
+<li>The <strong>framework</strong> is a normal Dart package. You can open <code>widgets/framework.dart</code> in your IDE and read every line covered in this article. That’s the most underrated way to learn Flutter.</li>
+<li>The <strong>engine</strong> rasterises (turns drawings into pixels), runs Dart, lays out text and talks to the GPU.</li>
+<li>The <strong>embedder</strong> is the thin platform-specific shell. On Android it’s a <code>FlutterActivity</code> hosting a surface; on iOS it’s a <code>FlutterViewController</code>. It hands the engine a surface to draw on, forwards touches, and delivers the <strong>vsync</strong> signal that says “draw the next frame now.”</li>
+</ul>
+<p>Flutter doesn’t use the platform’s buttons or text fields. It asks the OS for one blank surface and paints every pixel itself. That’s why a Flutter button looks identical on Android and iOS, and why the framework has to do all the work in the rest of this article.</p>
+<h2 id="part-2-what-runapp-actually-does">Part 2: What runApp() actually does</h2>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">void</span><span style="color:#FFFFFF"> main</span><span style="color:#E9E9E8">() {</span></span>
+<span class="line"><span style="color:#FFFFFF">  runApp</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">const</span><span style="color:#DCDCDB"> MyApp</span><span style="color:#E9E9E8">())</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Simplified, <code>runApp</code> is three steps:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">void</span><span style="color:#FFFFFF"> runApp</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">Widget</span><span style="color:#E9E9E8"> app) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  final</span><span style="color:#E9E9E8"> binding </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> WidgetsFlutterBinding</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">ensureInitialized</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  binding</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">attachRootWidget</span><span style="color:#E9E9E8">(binding</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">wrapWithDefaultView</span><span style="color:#E9E9E8">(app))</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  binding</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">scheduleWarmUpFrame</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<ol>
+<li><strong><code>WidgetsFlutterBinding.ensureInitialized()</code></strong> creates the bindings: singletons that glue the framework to the engine. <code>WidgetsFlutterBinding</code> is a class built from mixins, each owning one job: <code>GestureBinding</code> (touch events), <code>SchedulerBinding</code> (frame callbacks), <code>ServicesBinding</code> (platform channels), <code>PaintingBinding</code> (image cache), <code>SemanticsBinding</code> (accessibility), <code>RendererBinding</code> (the render tree) and <code>WidgetsBinding</code> (the widget tree). It’s also why you call <code>ensureInitialized()</code> yourself before using a plugin in <code>main()</code>: the plugin needs <code>ServicesBinding</code> to exist.</li>
+<li><strong><code>wrapWithDefaultView</code></strong> places your app inside a <code>View</code> for the device’s screen, and <strong><code>attachRootWidget</code></strong> creates the root of the element tree from it.</li>
+<li><strong><code>scheduleWarmUpFrame</code></strong> draws the first frame immediately instead of waiting for the next vsync, so the first screen appears as soon as possible.</li>
+</ol>
+<p>The company has opened its office and hired its managers. Now it needs blueprints.</p>
+<h2 id="part-3-the-three-trees">Part 3: The three trees</h2>
+<p>This is the most important idea in Flutter. Your code produces <strong>one</strong> tree. Flutter maintains <strong>three</strong>.</p>
+<pre><code class="language-mermaid">flowchart LR
+    subgraph WT["Widget tree: blueprints"]
+        W1["Center"] --> W2["Padding"] --> W3["Text"] --> W4["RichText"]
+    end
+    subgraph ET["Element tree: site managers"]
+        E1["SingleChildRenderObjectElement"] --> E2["SingleChildRenderObjectElement"] --> E3["StatelessElement"] --> E4["MultiChildRenderObjectElement"]
+    end
+    subgraph RT["Render tree: the building"]
+        R1["RenderPositionedBox"] --> R2["RenderPadding"] --> R4["RenderParagraph"]
+    end
+    W1 -.-> E1 -.-> R1
+    W2 -.-> E2 -.-> R2
+    W3 -.-> E3
+    W4 -.-> E4 -.-> R4
+</code></pre>
+<p>Notice that <code>Text</code> has no render object. It’s a <code>StatelessWidget</code> whose <code>build()</code> returns a <code>RichText</code>, and <code>RichText</code> is the widget that creates the <code>RenderParagraph</code>. Four widgets, four elements, but only three render objects.</p>
+<h3 id="widgets-are-blueprints">Widgets are blueprints</h3>
+<p>A widget is an <strong>immutable description</strong> of part of the UI. Every field is <code>final</code>. It has no position, no size, and no idea whether it’s on screen.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">class</span><span style="color:#DCDCDB"> Greeting</span><span style="color:#FFFFFF"> extends</span><span style="color:#DCDCDB"> StatelessWidget</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">  const</span><span style="color:#DCDCDB"> Greeting</span><span style="color:#E9E9E8">({super</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#FFFFFF"> required</span><span style="color:#E9E9E8"> this</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">name})</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  final</span><span style="color:#DCDCDB"> String</span><span style="color:#E9E9E8"> name</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">  @override</span></span>
+<span class="line"><span style="color:#DCDCDB">  Widget</span><span style="color:#FFFFFF"> build</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">BuildContext</span><span style="color:#E9E9E8"> context) </span><span style="color:#9A9A99">=></span><span style="color:#DCDCDB"> Text</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'Hello, </span><span style="color:#B3B3B2">$</span><span style="color:#E9E9E8">name</span><span style="color:#B3B3B2">'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Because widgets are just small immutable objects, creating thousands of them per frame is cheap. Dart’s garbage collector is designed for exactly this: lots of short-lived objects that die young.</p>
+<p>A blueprint costs a sheet of paper. Redrawing the whole set every time the client changes their mind is fine, as long as nobody tears down the house to match.</p>
+<h3 id="elements-are-the-site-managers">Elements are the site managers</h3>
+<p>For every widget in the tree there is an <strong>element</strong>. Elements are the long-lived objects. They:</p>
+<ul>
+<li>hold the widget’s place in the tree (parent and children),</li>
+<li>hold the <code>State</code> of a <code>StatefulWidget</code>,</li>
+<li>decide, when a new blueprint arrives, whether to <strong>update</strong> what’s built or <strong>replace</strong> it.</li>
+</ul>
+<p>You use elements every day without noticing. <strong><code>BuildContext</code> is an element.</strong> The <code>context</code> passed to <code>build()</code> is literally the element for that widget, seen through a narrower interface. That’s why <code>context</code> knows its place in the tree, and why <code>Theme.of(context)</code> can walk upwards to find the nearest <code>Theme</code>.</p>
+<h3 id="renderobjects-are-the-building">RenderObjects are the building</h3>
+<p>Only some widgets produce a <strong>RenderObject</strong>: the ones that actually take up space or draw something (<code>Padding</code>, <code>Align</code>, <code>Text</code>, <code>Image</code>, <code>Opacity</code>, <code>CustomPaint</code>). RenderObjects do the expensive work:</p>
+<ul>
+<li><strong>layout:</strong> work out their size and position their children,</li>
+<li><strong>paint:</strong> draw themselves onto a canvas,</li>
+<li><strong>hit testing:</strong> answer “did this tap land on me?”</li>
+</ul>
+<p>Widgets like <code>StatelessWidget</code>, <code>StatefulWidget</code> and <code>InheritedWidget</code> produce an element but <strong>no</strong> render object. They only exist to compose other widgets. That’s why the render tree is usually much smaller than the widget tree.</p>
+<h3 id="a-tiny-widget-that-uses-all-three-trees">A tiny widget that uses all three trees</h3>
+<p>The cleanest way to see the split is to write a widget that creates its own render object:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">import</span><span style="color:#B3B3B2"> 'dart:math'</span><span style="color:#FFFFFF"> as</span><span style="color:#E9E9E8"> math</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">import</span><span style="color:#B3B3B2"> 'package:flutter/widgets.dart'</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// The blueprint: immutable configuration</span></span>
+<span class="line"><span style="color:#FFFFFF">class</span><span style="color:#DCDCDB"> Square</span><span style="color:#FFFFFF"> extends</span><span style="color:#DCDCDB"> LeafRenderObjectWidget</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#FFFFFF">  const</span><span style="color:#DCDCDB"> Square</span><span style="color:#E9E9E8">({super</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">,</span><span style="color:#FFFFFF"> required</span><span style="color:#E9E9E8"> this</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">color})</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  final</span><span style="color:#DCDCDB"> Color</span><span style="color:#E9E9E8"> color</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">  @override</span></span>
+<span class="line"><span style="color:#DCDCDB">  RenderSquare</span><span style="color:#FFFFFF"> createRenderObject</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">BuildContext</span><span style="color:#E9E9E8"> context) </span><span style="color:#9A9A99">=></span><span style="color:#DCDCDB"> RenderSquare</span><span style="color:#E9E9E8">(color)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">  @override</span></span>
+<span class="line"><span style="color:#FFFFFF">  void</span><span style="color:#FFFFFF"> updateRenderObject</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">BuildContext</span><span style="color:#E9E9E8"> context</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> RenderSquare</span><span style="color:#E9E9E8"> renderObject) {</span></span>
+<span class="line"><span style="color:#E9E9E8">    renderObject</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">color </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> color</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic"> // reuse the building, update one property</span></span>
+<span class="line"><span style="color:#E9E9E8">  }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// The building: measures and paints</span></span>
+<span class="line"><span style="color:#FFFFFF">class</span><span style="color:#DCDCDB"> RenderSquare</span><span style="color:#FFFFFF"> extends</span><span style="color:#DCDCDB"> RenderBox</span><span style="color:#E9E9E8"> {</span></span>
+<span class="line"><span style="color:#DCDCDB">  RenderSquare</span><span style="color:#E9E9E8">(this</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">_color)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DCDCDB">  Color</span><span style="color:#E9E9E8"> _color</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  set</span><span style="color:#FFFFFF"> color</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">Color</span><span style="color:#E9E9E8"> value) {</span></span>
+<span class="line"><span style="color:#FFFFFF">    if</span><span style="color:#E9E9E8"> (value </span><span style="color:#9A9A99">==</span><span style="color:#E9E9E8"> _color) </span><span style="color:#FFFFFF">return</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">    _color </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> value</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">    markNeedsPaint</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic"> // colour changed: repaint, but no relayout needed</span></span>
+<span class="line"><span style="color:#E9E9E8">  }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">  @override</span></span>
+<span class="line"><span style="color:#FFFFFF">  void</span><span style="color:#FFFFFF"> performLayout</span><span style="color:#E9E9E8">() {</span></span>
+<span class="line"><span style="color:#FFFFFF">    final</span><span style="color:#E9E9E8"> side </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> math</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">min</span><span style="color:#E9E9E8">(constraints</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">maxWidth</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> constraints</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">maxHeight)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">    size </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> constraints</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">constrain</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">Size</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">square</span><span style="color:#E9E9E8">(side</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">isFinite </span><span style="color:#9A9A99">?</span><span style="color:#E9E9E8"> side </span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> 100</span><span style="color:#E9E9E8">))</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">  @override</span></span>
+<span class="line"><span style="color:#FFFFFF">  void</span><span style="color:#FFFFFF"> paint</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">PaintingContext</span><span style="color:#E9E9E8"> context</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> Offset</span><span style="color:#E9E9E8"> offset) {</span></span>
+<span class="line"><span style="color:#E9E9E8">    context</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">canvas</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">drawRect</span><span style="color:#E9E9E8">(offset </span><span style="color:#9A9A99">&#x26;</span><span style="color:#E9E9E8"> size</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> Paint</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">..</span><span style="color:#E9E9E8">color </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> _color)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  }</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p><code>Square</code> gets a <code>LeafRenderObjectElement</code> for free. When you rebuild with <code>Square(color: blue)</code> instead of <code>Square(color: red)</code>, Flutter <strong>doesn’t</strong> create a new <code>RenderSquare</code>. It calls <code>updateRenderObject</code>, which sets one field and marks the square for repaint. The wall stays up; it just gets a new coat of paint.</p>
+<p>That’s the whole trick of Flutter’s performance: <strong>blueprints are thrown away constantly, buildings are reused.</strong></p>
+<h2 id="part-4-reconciliation-or-how-the-site-manager-compares-blueprints">Part 4: Reconciliation, or how the site manager compares blueprints</h2>
+<p>When a widget rebuilds, its element receives a new widget for each child and must decide what to do. The heart of that decision is a single static method:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">static</span><span style="color:#DCDCDB"> bool</span><span style="color:#FFFFFF"> canUpdate</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">Widget</span><span style="color:#E9E9E8"> oldWidget</span><span style="color:#9A9A99">,</span><span style="color:#DCDCDB"> Widget</span><span style="color:#E9E9E8"> newWidget) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  return</span><span style="color:#E9E9E8"> oldWidget</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">runtimeType </span><span style="color:#9A9A99">==</span><span style="color:#E9E9E8"> newWidget</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">runtimeType</span></span>
+<span class="line"><span style="color:#9A9A99">      &#x26;&#x26;</span><span style="color:#E9E9E8"> oldWidget</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">key </span><span style="color:#9A9A99">==</span><span style="color:#E9E9E8"> newWidget</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">key</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Same type and same key: <strong>update</strong> the existing element (and its render object and <code>State</code>) with the new configuration. Otherwise: <strong>throw away</strong> the old element, its render object and its <code>State</code>, and build new ones.</p>
+<p>The full logic in <code>Element.updateChild</code> comes down to this table:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th>New widget is <code>null</code></th><th>New widget is not <code>null</code></th></tr></thead><tbody><tr><td><strong>No old child</strong></td><td>Nothing to do</td><td>Create a new element (<code>inflateWidget</code>)</td></tr><tr><td><strong>Old child exists</strong></td><td>Remove the old element</td><td>Same instance: skip entirely. <code>canUpdate</code>: update in place. Otherwise: replace</td></tr></tbody></table>
+<p>That first case in the bottom-right cell, “same instance: skip entirely”, is why <strong><code>const</code> matters</strong>. A <code>const Text('Hi')</code> is the same object every time <code>build()</code> runs, so Flutter sees <code>identical(old, new)</code> and doesn’t even look at that subtree. No comparison, no update, no rebuild of its children.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">@override</span></span>
+<span class="line"><span style="color:#DCDCDB">Widget</span><span style="color:#FFFFFF"> build</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">BuildContext</span><span style="color:#E9E9E8"> context) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  return</span><span style="color:#DCDCDB"> Column</span><span style="color:#E9E9E8">(</span></span>
+<span class="line"><span style="color:#E9E9E8">    children</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> [</span></span>
+<span class="line"><span style="color:#FFFFFF">      const</span><span style="color:#DCDCDB"> Header</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">,</span><span style="color:#7F7F7E;font-style:italic">          // same instance every build: skipped</span></span>
+<span class="line"><span style="color:#DCDCDB">      Text</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'Count: </span><span style="color:#B3B3B2">$</span><span style="color:#E9E9E8">_count</span><span style="color:#B3B3B2">'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">,</span><span style="color:#7F7F7E;font-style:italic">  // new instance: updated in place</span></span>
+<span class="line"><span style="color:#E9E9E8">    ]</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">  )</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<h3 id="why-keys-exist">Why keys exist</h3>
+<p><code>canUpdate</code> only compares type and key. In a list of identical types, Flutter matches old and new children <strong>by position</strong>. That’s fine until you reorder.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#7F7F7E;font-style:italic">// Two stateful tiles, each with its own checkbox state</span></span>
+<span class="line"><span style="color:#DCDCDB">Column</span><span style="color:#E9E9E8">(children</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> [</span></span>
+<span class="line"><span style="color:#DCDCDB">  TodoTile</span><span style="color:#E9E9E8">(title</span><span style="color:#9A9A99">:</span><span style="color:#B3B3B2"> 'Write article'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#DCDCDB">  TodoTile</span><span style="color:#E9E9E8">(title</span><span style="color:#9A9A99">:</span><span style="color:#B3B3B2"> 'Ship app'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">])</span></span></code></pre>
+<p>Swap the two tiles. The elements see a <code>TodoTile</code> where a <code>TodoTile</code> used to be, so <code>canUpdate</code> says “update in place.” The titles move, but <strong>each <code>State</code> stays in its old position</strong>, and the checkboxes now belong to the wrong tasks.</p>
+<p>Give each tile a key that identifies it:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#DCDCDB">Column</span><span style="color:#E9E9E8">(children</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> [</span></span>
+<span class="line"><span style="color:#FFFFFF">  for</span><span style="color:#E9E9E8"> (</span><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> todo </span><span style="color:#FFFFFF">in</span><span style="color:#E9E9E8"> todos)</span></span>
+<span class="line"><span style="color:#DCDCDB">    TodoTile</span><span style="color:#E9E9E8">(key</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> ValueKey</span><span style="color:#E9E9E8">(todo</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">id)</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> title</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> todo</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">title)</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">])</span></span></code></pre>
+<p>Now <code>canUpdate</code> compares keys, the elements are matched to the right widgets wherever they move, and the state moves with them.</p>
+<blockquote>
+<p><strong>Which key?</strong> <code>ValueKey(id)</code> for items with a stable ID, <code>ObjectKey(item)</code> when identity is the object itself, <code>UniqueKey()</code> to force a fresh element every build (rarely what you want). <code>GlobalKey</code> is special: it lets an element <strong>move to a different parent</strong> and keep its state, and lets you reach its <code>State</code> from outside. It’s also expensive, because Flutter keeps a global registry of them. Use it sparingly.</p>
+</blockquote>
+<h2 id="part-5-what-setstate-actually-does">Part 5: What setState() actually does</h2>
+<p>This surprises people: <code>setState</code> doesn’t rebuild anything. Simplified:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">void</span><span style="color:#FFFFFF"> setState</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">VoidCallback</span><span style="color:#E9E9E8"> fn) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  fn</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">                         // 1. run your change</span></span>
+<span class="line"><span style="color:#E9E9E8">  _element</span><span style="color:#9A9A99">!.</span><span style="color:#FFFFFF">markNeedsBuild</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">   // 2. flag the element as dirty</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>And <code>markNeedsBuild</code> is roughly:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">void</span><span style="color:#FFFFFF"> markNeedsBuild</span><span style="color:#E9E9E8">() {</span></span>
+<span class="line"><span style="color:#FFFFFF">  if</span><span style="color:#E9E9E8"> (dirty) </span><span style="color:#FFFFFF">return</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">            // already scheduled: calling setState twice is free</span></span>
+<span class="line"><span style="color:#E9E9E8">  _dirty </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> true</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">  owner</span><span style="color:#9A9A99">!.</span><span style="color:#FFFFFF">scheduleBuildFor</span><span style="color:#E9E9E8">(this)</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic"> // add to the BuildOwner's dirty list</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p><code>scheduleBuildFor</code> adds the element to a list of dirty elements and, if this is the first dirty element, asks the engine for a new frame. <strong>Nothing is rebuilt until that frame arrives.</strong> Call <code>setState</code> ten times in one event handler and you still get one rebuild.</p>
+<p>When the frame arrives, <code>BuildOwner.buildScope</code> sorts the dirty elements <strong>by depth</strong> and rebuilds them top-down. Parents go first because rebuilding a parent might rebuild (or remove) the child anyway, and there’s no point building a child twice.</p>
+<p>Only the dirty element’s subtree is rebuilt, and inside that subtree, <code>const</code> widgets and unchanged instances are skipped. That’s why the most effective optimisation in Flutter is often just <strong>moving <code>setState</code> lower in the tree</strong>: split the part that changes into its own small <code>StatefulWidget</code>, and the rest of the screen is never touched.</p>
+<h3 id="the-state-lifecycle">The State lifecycle</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Method</th><th>When it runs</th></tr></thead><tbody><tr><td><code>createState()</code></td><td>The element is created</td></tr><tr><td><code>initState()</code></td><td>Once, right after the State is attached. No <code>context</code> lookups of inherited widgets yet</td></tr><tr><td><code>didChangeDependencies()</code></td><td>After <code>initState</code>, and again whenever an <code>InheritedWidget</code> you depend on changes</td></tr><tr><td><code>build()</code></td><td>Every time the element is dirty</td></tr><tr><td><code>didUpdateWidget(old)</code></td><td>The parent rebuilt and passed a new widget of the same type and key</td></tr><tr><td><code>deactivate()</code></td><td>Removed from the tree (it may be re-inserted in the same frame, for example with a <code>GlobalKey</code>)</td></tr><tr><td><code>dispose()</code></td><td>Removed for good. Cancel timers, streams and controllers here</td></tr></tbody></table>
+<h2 id="part-6-inheritedwidget-the-office-notice-board">Part 6: InheritedWidget, the office notice board</h2>
+<p>How does <code>Theme.of(context)</code> find the theme in O(1) instead of walking up a hundred ancestors?</p>
+<p>Every element keeps a map from <code>InheritedWidget</code> type to the nearest element of that type above it. Each element simply copies its parent’s map and, if it’s an inherited element itself, adds itself. Looking up the nearest <code>Theme</code> is a map lookup.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">static</span><span style="color:#DCDCDB"> ThemeData</span><span style="color:#FFFFFF"> of</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">BuildContext</span><span style="color:#E9E9E8"> context) {</span></span>
+<span class="line"><span style="color:#FFFFFF">  final</span><span style="color:#E9E9E8"> theme </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> context</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">dependOnInheritedWidgetOfExactType</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">_InheritedTheme</span><span style="color:#E9E9E8">>()</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#FFFFFF">  return</span><span style="color:#E9E9E8"> theme</span><span style="color:#9A9A99">!.</span><span style="color:#E9E9E8">theme</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">data</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p><code>dependOnInheritedWidgetOfExactType</code> does two things: it returns the widget, and it <strong>registers this element as a dependent</strong>. When the inherited widget is rebuilt with new data, it calls <code>updateShouldNotify(old)</code>. If that returns <code>true</code>, every dependent is marked dirty and rebuilt.</p>
+<p>The office has a notice board in the hallway. Anyone who reads it signs a list next to it. When the notice changes, only the people on the list are told.</p>
+<p>This is the mechanism under <code>Provider</code>, <code>Riverpod</code>’s <code>ProviderScope</code>, <code>MediaQuery</code>, <code>Theme</code> and <code>Navigator</code>. It also explains a common performance bug: <code>MediaQuery.of(context)</code> registers a dependency on <strong>all</strong> of <code>MediaQueryData</code>, so your widget rebuilds when the keyboard opens even if you only wanted the screen width. <code>MediaQuery.sizeOf(context)</code> depends on the size alone.</p>
+<h2 id="part-7-layout-constraints-go-down-sizes-go-up">Part 7: Layout, constraints go down, sizes go up</h2>
+<p>Flutter lays out the whole tree in a <strong>single pass</strong>. The rule fits in one line:</p>
+<blockquote>
+<p><strong>Constraints go down. Sizes go up. Parent sets position.</strong></p>
+</blockquote>
+<ol>
+<li>A parent passes <strong>constraints</strong> to each child: a minimum and maximum width and height (<code>BoxConstraints</code>).</li>
+<li>The child picks a <strong>size</strong> inside those constraints and reports it back.</li>
+<li>The parent decides where to <strong>place</strong> the child.</li>
+</ol>
+<p>A child never knows its own position during layout, and it can’t choose a size outside its constraints. Most layout surprises in Flutter come from forgetting that.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#7F7F7E;font-style:italic">// Fills the whole screen, not 100 x 100</span></span>
+<span class="line"><span style="color:#FFFFFF">runApp</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">Container</span><span style="color:#E9E9E8">(width</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> 100</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> height</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> 100</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> color</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Colors</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">red))</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// 100 x 100, centred</span></span>
+<span class="line"><span style="color:#FFFFFF">runApp</span><span style="color:#E9E9E8">(</span><span style="color:#DCDCDB">Center</span><span style="color:#E9E9E8">(child</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Container</span><span style="color:#E9E9E8">(width</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> 100</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> height</span><span style="color:#9A9A99">:</span><span style="color:#D2D2D1"> 100</span><span style="color:#9A9A99">,</span><span style="color:#E9E9E8"> color</span><span style="color:#9A9A99">:</span><span style="color:#DCDCDB"> Colors</span><span style="color:#9A9A99">.</span><span style="color:#E9E9E8">red)))</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p>The root of the app gives its child <strong>tight</strong> constraints: exactly the screen size. The container asks for 100 × 100, but a tight constraint leaves no choice, so it fills the screen. <code>Center</code> takes the tight screen constraints, fills the screen itself, and passes <strong>loose</strong> constraints (anything from 0 up to the screen size) down to its child. Now 100 × 100 is allowed.</p>
+<p>The same rule explains the classic error <strong>“Vertical viewport was given unbounded height.”</strong> A <code>Column</code> gives its children unbounded height so they can be as tall as they like. A <code>ListView</code> wants to be as tall as possible. Infinite height inside infinite height has no answer, so layout throws. <code>Expanded</code> fixes it by giving the list a bounded height: whatever space the column has left.</p>
+<h3 id="why-layout-is-fast-relayout-boundaries">Why layout is fast: relayout boundaries</h3>
+<p>When a render object changes size, its parent may need to re-lay out, and so on up the tree. To stop that spreading, a render object becomes a <strong>relayout boundary</strong> when its size can’t affect its parent. That’s true when any of these hold:</p>
+<ul>
+<li>its constraints are <strong>tight</strong> (its size is decided for it),</li>
+<li>its parent said it <strong>doesn’t use the child’s size</strong> (<code>parentUsesSize: false</code>),</li>
+<li>it’s <code>sizedByParent</code> (its size depends only on the constraints).</li>
+</ul>
+<p><code>markNeedsLayout()</code> walks up only to the nearest boundary. A text field inside a fixed-size box can relayout 60 times a second without the rest of the screen noticing.</p>
+<blockquote>
+<p><strong>Intrinsics are the expensive exception.</strong> <code>IntrinsicHeight</code> and <code>IntrinsicWidth</code> ask children “how tall would you be if…” <em>before</em> real layout. That’s an extra pass over the subtree, and nested intrinsics multiply. Avoid them in lists.</p>
+</blockquote>
+<h2 id="part-8-painting-and-layers">Part 8: Painting and layers</h2>
+<p>After layout, every render object knows its size and position. Now it paints.</p>
+<p>Painting is a depth-first walk where each render object draws onto a <code>Canvas</code> through a <code>PaintingContext</code>. Nothing is drawn to the screen yet. The canvas <strong>records</strong> drawing commands into a <code>Picture</code>, and pictures are stored in a <strong>layer tree</strong>.</p>
+<p>Painting the whole screen every frame would be wasteful, so Flutter uses <strong>repaint boundaries</strong>. A render object with <code>isRepaintBoundary = true</code> paints into its <strong>own layer</strong>. When something inside it calls <code>markNeedsPaint()</code>, only that layer is repainted. Everything outside is reused as-is.</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#DCDCDB">Stack</span><span style="color:#E9E9E8">(</span></span>
+<span class="line"><span style="color:#E9E9E8">  children</span><span style="color:#9A9A99">:</span><span style="color:#E9E9E8"> [</span></span>
+<span class="line"><span style="color:#FFFFFF">    const</span><span style="color:#DCDCDB"> ExpensiveBackground</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">,</span><span style="color:#7F7F7E;font-style:italic">          // painted once</span></span>
+<span class="line"><span style="color:#DCDCDB">    RepaintBoundary</span><span style="color:#E9E9E8">(</span></span>
+<span class="line"><span style="color:#E9E9E8">      child</span><span style="color:#9A9A99">:</span><span style="color:#FFFFFF"> const</span><span style="color:#DCDCDB"> CircularProgressIndicator</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">,</span><span style="color:#7F7F7E;font-style:italic"> // repaints every frame on its own</span></span>
+<span class="line"><span style="color:#E9E9E8">    )</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">  ]</span><span style="color:#9A9A99">,</span></span>
+<span class="line"><span style="color:#E9E9E8">)</span></span></code></pre>
+<p>The spinner animates 60 times a second. Without the boundary, each frame repaints the background too. With it, the background’s layer is kept and only the spinner’s layer is redrawn.</p>
+<p>Instead of repainting the whole house because a lamp flickered, the photographer keeps a photo of each room and only retakes the room with the lamp.</p>
+<p><code>ListView</code> items, routes and many animated widgets already get repaint boundaries automatically. Don’t sprinkle them everywhere: every layer costs memory and compositing time. Add one when DevTools’ <strong>“Highlight repaints”</strong> shows a large area flashing for a small change.</p>
+<p><code>Opacity</code>, <code>ClipRRect</code>, <code>ShaderMask</code> and <code>BackdropFilter</code> also create layers, and some of them need the GPU to render offscreen before blending. That’s why animating an <code>Opacity</code> widget is more expensive than using <code>FadeTransition</code> or <code>AnimatedOpacity</code>, which can update a layer’s opacity without repainting the child.</p>
+<h2 id="part-9-one-frame-from-vsync-to-glass">Part 9: One frame, from vsync to glass</h2>
+<p>Now we can put the pieces in order. When the display signals vsync, the engine calls into the framework, which runs one frame:</p>
+<pre><code class="language-mermaid">sequenceDiagram
+    participant D as Display
+    participant E as Engine
+    participant S as SchedulerBinding
+    participant B as BuildOwner
+    participant P as PipelineOwner
+    participant R as Raster thread
+    D->>E: vsync
+    E->>S: handleBeginFrame
+    Note over S: animation tickers advance
+    E->>S: handleDrawFrame
+    S->>B: buildScope (rebuild dirty elements)
+    S->>P: flushLayout
+    S->>P: flushCompositingBits
+    S->>P: flushPaint
+    S->>E: compositeFrame (layer tree to scene)
+    S->>P: flushSemantics
+    Note over S: post-frame callbacks run
+    E->>R: rasterise the scene
+    R->>D: pixels on screen
+</code></pre>
+<p>In code, the heart of it is <code>drawFrame</code>, simplified from <code>RendererBinding</code> and <code>WidgetsBinding</code>:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">void</span><span style="color:#FFFFFF"> drawFrame</span><span style="color:#E9E9E8">() {</span></span>
+<span class="line"><span style="color:#E9E9E8">  buildOwner</span><span style="color:#9A9A99">!.</span><span style="color:#FFFFFF">buildScope</span><span style="color:#E9E9E8">(rootElement)</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">  // 1. build dirty widgets</span></span>
+<span class="line"><span style="color:#E9E9E8">  pipelineOwner</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">flushLayout</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">          // 2. lay out dirty render objects</span></span>
+<span class="line"><span style="color:#E9E9E8">  pipelineOwner</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">flushCompositingBits</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic"> // 3. work out which need their own layers</span></span>
+<span class="line"><span style="color:#E9E9E8">  pipelineOwner</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">flushPaint</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">           // 4. repaint dirty layers</span></span>
+<span class="line"><span style="color:#E9E9E8">  renderView</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">compositeFrame</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">          // 5. send the layer tree to the engine</span></span>
+<span class="line"><span style="color:#E9E9E8">  pipelineOwner</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">flushSemantics</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">       // 6. update the accessibility tree</span></span>
+<span class="line"><span style="color:#E9E9E8">  buildOwner</span><span style="color:#9A9A99">!.</span><span style="color:#FFFFFF">finalizeTree</span><span style="color:#E9E9E8">()</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">           // 7. unmount elements removed this frame</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span></code></pre>
+<p>Each phase only touches what was marked dirty: <code>markNeedsBuild</code>, <code>markNeedsLayout</code>, <code>markNeedsPaint</code>. A frame where nothing changed does almost no work.</p>
+<p><code>handleBeginFrame</code> runs first and advances every <code>Ticker</code>, which is how <code>AnimationController</code> values change before the build phase reads them. <code>WidgetsBinding.instance.addPostFrameCallback</code> runs after the frame, which is why it’s the right place to read a widget’s size or scroll to a position.</p>
+<h3 id="the-16-ms-budget-is-really-two-budgets">The 16 ms budget is really two budgets</h3>
+<p>On a 60 Hz display you have about 16 ms per frame; on 120 Hz, about 8 ms. But build, layout and paint happen on the <strong>UI thread</strong>, while turning the layer tree into GPU commands happens on the <strong>raster thread</strong>. The two work as a pipeline: while frame N is being rasterised, frame N+1 is already being built.</p>
+<p>That gives you each thread’s full budget, and it’s why DevTools’ performance view shows <strong>two bars per frame</strong>:</p>
+<ul>
+<li><strong>UI bar red:</strong> your Dart code is too slow. Too much building, expensive layout (intrinsics), heavy work in <code>build()</code>.</li>
+<li><strong>Raster bar red:</strong> the scene is too expensive to draw. Too many <code>saveLayer</code> calls (opacity, clips, shadows, blurs), huge images, complex paths.</li>
+</ul>
+<p>Knowing which bar is red tells you which half of this article to reread.</p>
+<h2 id="part-10-the-engines-threads-and-impeller">Part 10: The engine’s threads, and Impeller</h2>
+<p>The engine runs on several task runners (threads):</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Thread</th><th>What it does</th></tr></thead><tbody><tr><td><strong>Platform</strong></td><td>The app’s main thread. Plugin code and platform messages run here</td></tr><tr><td><strong>UI</strong></td><td>Runs your Dart code: build, layout, paint, your business logic</td></tr><tr><td><strong>Raster</strong></td><td>Takes the layer tree and turns it into GPU commands</td></tr><tr><td><strong>IO</strong></td><td>Slow work like decoding images, so it doesn’t block the others</td></tr></tbody></table>
+<p>One recent change worth knowing: since Flutter 3.29, Android and iOS run Dart on the <strong>platform thread</strong> instead of a separate UI thread. That’s what makes synchronous calls between Dart and native code possible without thread hopping. The rule that matters to you hasn’t changed: <strong>long-running Dart code still blocks your frames.</strong></p>
+<h3 id="impeller">Impeller</h3>
+<p>The raster thread used to hand everything to <strong>Skia</strong>, the 2D graphics library also used by Chrome. Skia compiled GPU <strong>shaders</strong> (small programs the GPU runs) the first time each effect appeared on screen. Compiling a shader mid-animation takes longer than a frame, so the first run of a transition stuttered: the infamous <strong>shader compilation jank</strong>.</p>
+<p><strong>Impeller</strong>, Flutter’s own renderer, fixes it by compiling all its shaders <strong>when the app is built</strong>, not while it runs. There’s nothing left to compile at runtime, so first-run animations are as smooth as later ones. Impeller is the default on iOS and on modern Android devices (using Vulkan, with an OpenGL fallback).</p>
+<p>The print shop used to mix a new ink the first time a colour was ordered, and the customer waited. Now every ink is mixed before the shop opens.</p>
+<h2 id="part-11-darts-event-loop-and-isolates">Part 11: Dart’s event loop and isolates</h2>
+<p>Your Dart code runs inside an <strong>isolate</strong>: a thread of execution with its <strong>own memory</strong>. Isolates never share objects. That’s why Dart has no locks or data races between isolates: there’s nothing shared to race on.</p>
+<p>Each isolate runs an <strong>event loop</strong> with two queues:</p>
+<ul>
+<li>the <strong>microtask queue</strong>: very short work scheduled by completed futures and <code>scheduleMicrotask</code>, always drained first,</li>
+<li>the <strong>event queue</strong>: everything else: timers, I/O, taps, and frame callbacks from the engine.</li>
+</ul>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">void</span><span style="color:#FFFFFF"> main</span><span style="color:#E9E9E8">() {</span></span>
+<span class="line"><span style="color:#FFFFFF">  print</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'1'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#DCDCDB">  Future</span><span style="color:#E9E9E8">(() </span><span style="color:#9A9A99">=></span><span style="color:#FFFFFF"> print</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'4'</span><span style="color:#E9E9E8">))</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic">          // event queue</span></span>
+<span class="line"><span style="color:#FFFFFF">  scheduleMicrotask</span><span style="color:#E9E9E8">(() </span><span style="color:#9A9A99">=></span><span style="color:#FFFFFF"> print</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'3'</span><span style="color:#E9E9E8">))</span><span style="color:#9A9A99">;</span><span style="color:#7F7F7E;font-style:italic"> // microtask queue: runs first</span></span>
+<span class="line"><span style="color:#FFFFFF">  print</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'2'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"><span style="color:#E9E9E8">}</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">// Prints 1, 2, 3, 4</span></span></code></pre>
+<p>This is the key fact about <code>async</code>/<code>await</code> in Flutter: <strong><code>await</code> doesn’t create a thread.</strong> An <code>async</code> function runs on the same isolate as your UI. Awaiting a network call is fine, because the waiting happens outside Dart and the event loop stays free. But a heavy synchronous computation, like decoding a 5 MB JSON file, blocks the event loop, and no frame can be built until it finishes.</p>
+<p>For CPU-heavy work, move it to another isolate:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> data </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#DCDCDB"> Isolate</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">run</span><span style="color:#E9E9E8">(() </span><span style="color:#9A9A99">=></span><span style="color:#FFFFFF"> jsonDecode</span><span style="color:#E9E9E8">(hugeJsonString))</span><span style="color:#9A9A99">;</span></span></code></pre>
+<p><code>Isolate.run</code> spawns an isolate, runs the function there, sends the result back and shuts the isolate down. Your UI isolate keeps building frames the whole time. (<code>compute()</code> from Flutter does the same thing.)</p>
+<p>Isolates are separate offices. They can’t read each other’s filing cabinets; they can only send letters. Messages between isolates are normally <strong>copied</strong>. <code>Isolate.run</code> avoids that for its result by handing it back with <code>Isolate.exit</code>, which transfers the object instead of copying it, and <code>TransferableTypedData</code> does the same for large byte buffers you send yourself. For a deeper comparison of isolates and native threads, see my note on <a href="/notes/dart-isolates-vs-rust-threads">Dart isolates vs Rust threads</a>.</p>
+<h2 id="part-12-talking-to-android-and-ios">Part 12: Talking to Android and iOS</h2>
+<p>Since Flutter draws its own UI, it needs a way to reach platform APIs like the camera, biometrics and secure storage.</p>
+<h3 id="platform-channels">Platform channels</h3>
+<p>A <code>MethodChannel</code> sends a message from Dart to native code and gets an answer back:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="dart"><code><span class="line"><span style="color:#FFFFFF">const</span><span style="color:#E9E9E8"> channel </span><span style="color:#9A9A99">=</span><span style="color:#DCDCDB"> MethodChannel</span><span style="color:#E9E9E8">(</span><span style="color:#B3B3B2">'app/battery'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">final</span><span style="color:#E9E9E8"> level </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> await</span><span style="color:#E9E9E8"> channel</span><span style="color:#9A9A99">.</span><span style="color:#FFFFFF">invokeMethod</span><span style="color:#E9E9E8">&#x3C;</span><span style="color:#DCDCDB">int</span><span style="color:#E9E9E8">>(</span><span style="color:#B3B3B2">'getBatteryLevel'</span><span style="color:#E9E9E8">)</span><span style="color:#9A9A99">;</span></span></code></pre>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#FFFFFF">MethodChannel</span><span style="color:#E9E9E8">(flutterEngine.dartExecutor.binaryMessenger, </span><span style="color:#B3B3B2">"app/battery"</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"><span style="color:#E9E9E8">    .</span><span style="color:#FFFFFF">setMethodCallHandler</span><span style="color:#E9E9E8"> { call, result </span><span style="color:#FFFFFF">-></span></span>
+<span class="line"><span style="color:#FFFFFF">        when</span><span style="color:#E9E9E8"> (call.method) {</span></span>
+<span class="line"><span style="color:#B3B3B2">            "getBatteryLevel"</span><span style="color:#FFFFFF"> -></span><span style="color:#E9E9E8"> result.</span><span style="color:#FFFFFF">success</span><span style="color:#E9E9E8">(</span><span style="color:#FFFFFF">readBatteryLevel</span><span style="color:#E9E9E8">())</span></span>
+<span class="line"><span style="color:#FFFFFF">            else</span><span style="color:#FFFFFF"> -></span><span style="color:#E9E9E8"> result.</span><span style="color:#FFFFFF">notImplemented</span><span style="color:#E9E9E8">()</span></span>
+<span class="line"><span style="color:#E9E9E8">        }</span></span>
+<span class="line"><span style="color:#E9E9E8">    }</span></span></code></pre>
+<p>Under the hood, the arguments are <strong>serialised</strong> into bytes with <code>StandardMessageCodec</code>, passed through the engine’s binary messenger, decoded on the other side, and the reply goes back the same way. Every call is asynchronous and pays for encoding, decoding and a trip across threads. That’s fine for occasional calls, but it adds up for anything you call thousands of times. <strong>Pigeon</strong> generates type-safe channel code for you, so you don’t hand-write string method names.</p>
+<h3 id="dart-ffi">Dart FFI</h3>
+<p>For C-compatible native code, <code>dart:ffi</code> calls functions <strong>directly</strong>, with no serialisation and no message passing, and the call can be synchronous. It’s how packages like <code>sqlite3</code> work, and it’s what I used to build <a href="/writing/building-rodinia-synchronous-kv-database-flutter-rust">Rodinia, a synchronous key-value store for Flutter with a Rust engine</a>. The trade-off is that you work with raw memory and must keep calls short, because a slow synchronous FFI call blocks the UI just like slow Dart code does. My note on <a href="/notes/sync-ffi-vs-async">sync FFI vs async</a> covers when each is the right choice.</p>
+<h3 id="platform-views">Platform views</h3>
+<p>When you really need a native widget (Google Maps, a WebView), a <strong>platform view</strong> embeds it inside the Flutter scene. It works, but the engine has to composite native and Flutter content together, which costs performance. Treat platform views as a last resort, not a building block.</p>
+<h2 id="part-13-how-hot-reload-works">Part 13: How hot reload works</h2>
+<p>In <strong>debug</strong> builds, Dart runs on a <strong>JIT</strong> (just-in-time) compiler inside the Dart VM. When you save, the tooling sends only the changed libraries to the running VM, which swaps in the new code <strong>while keeping every object in memory</strong>. The framework then calls <code>reassemble()</code> and rebuilds the tree from the root.</p>
+<p>Because objects survive, your <code>State</code> survives: the counter stays at 7, the form keeps its text. It also explains hot reload’s limits:</p>
+<ul>
+<li>Code that already ran isn’t re-run. Changes to <code>main()</code> or <code>initState()</code> don’t apply until you hot restart.</li>
+<li>Changing a class’s shape (for example, a generic type or turning a class into an enum) can’t be patched in place, so you’re asked to restart.</li>
+</ul>
+<p><strong>Release</strong> builds use <strong>AOT</strong> (ahead-of-time) compilation to native machine code instead. No VM compiler, no hot reload, much faster startup and execution. That’s why you should never judge performance from a debug build: profile with <code>flutter run --profile</code> on a real device.</p>
+<h2 id="part-14-symptoms-causes-and-fixes">Part 14: Symptoms, causes and fixes</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead><tbody><tr><td>Whole screen rebuilds on every keystroke</td><td><code>setState</code> high in the tree</td><td>Move state into a smaller widget; use <code>const</code> children</td></tr><tr><td>Checkbox state jumps to the wrong row after reordering</td><td>Matching by position</td><td>Give list items a <code>ValueKey</code></td></tr><tr><td>Widget rebuilds when the keyboard opens</td><td><code>MediaQuery.of(context)</code> dependency</td><td><code>MediaQuery.sizeOf(context)</code> or another specific accessor</td></tr><tr><td>”Vertical viewport was given unbounded height”</td><td>Unbounded list inside a <code>Column</code></td><td>Wrap the list in <code>Expanded</code></td></tr><tr><td>UI bar red in DevTools</td><td>Heavy Dart work on the UI isolate</td><td><code>Isolate.run</code> for parsing and crunching; simplify <code>build()</code></td></tr><tr><td>Raster bar red in DevTools</td><td>Expensive layers: opacity, clips, blurs, shadows</td><td><code>FadeTransition</code> instead of animated <code>Opacity</code>; fewer <code>saveLayer</code> effects</td></tr><tr><td>Large area flashes under “Highlight repaints”</td><td>Missing repaint boundary around an animation</td><td><code>RepaintBoundary</code> around the animated part</td></tr><tr><td>Slow lists with complex rows</td><td>Intrinsic sizing or no item extent</td><td>Remove <code>IntrinsicHeight</code>; set <code>itemExtent</code> or <code>prototypeItem</code></td></tr><tr><td>First animation stutters, later ones don’t</td><td>Shader compilation (Skia)</td><td>Impeller (default on iOS and modern Android)</td></tr><tr><td>Freezes when calling native code in a loop</td><td>Platform channel overhead per call</td><td>Batch calls, or use FFI for hot paths</td></tr></tbody></table>
+<h2 id="putting-it-all-together">Putting it all together</h2>
+<p>Back to the construction company one last time:</p>
+<ul>
+<li><strong>Widgets</strong> are blueprints: cheap, immutable, redrawn on every build.</li>
+<li><strong>Elements</strong> are site managers: they keep <code>State</code>, compare blueprints with <code>canUpdate</code>, and decide what to update or replace. <code>BuildContext</code> is an element.</li>
+<li><strong>RenderObjects</strong> are the building: they do layout and painting, and they’re reused across rebuilds.</li>
+<li><strong>Layers</strong> are photos of parts of the building, so unchanged parts don’t need repainting.</li>
+<li><strong>The engine</strong> rasterises the scene on its own thread, now with Impeller’s precompiled shaders.</li>
+<li><strong>Isolates</strong> are separate offices: no shared memory, so heavy work moves out and sends results back.</li>
+<li><strong>Platform channels</strong> are the mail room; <strong>FFI</strong> is a direct phone line.</li>
+</ul>
+<p>Seven rules to take with you:</p>
+<ol>
+<li><code>setState</code> marks dirty, the frame does the work. Keep <code>setState</code> as low in the tree as you can.</li>
+<li>Use <code>const</code> constructors. An identical widget is skipped without comparison.</li>
+<li>Give stateful list items stable keys.</li>
+<li>Constraints go down, sizes go up, parent sets position.</li>
+<li>Depend on the narrowest inherited data you need (<code>MediaQuery.sizeOf</code>, not <code>MediaQuery.of</code>).</li>
+<li>Know which DevTools bar is red before you optimise: UI means Dart, raster means drawing.</li>
+<li><code>await</code> is not a thread. Move CPU-heavy work to an isolate.</li>
+</ol>
+<h3 id="whats-next">What’s next</h3>
+<p>Everything here happens inside one isolate. The next article goes deeper into <strong>state management under the hood</strong>: how <code>ChangeNotifier</code>, <code>Provider</code> and Riverpod sit on top of the element tree and <code>InheritedWidget</code>, and why some of them rebuild far less than others.</p> </article> <aside class="art-toc" aria-label="Table of contents" data-astro-cid-jxnjfbl4> <div class="toc-head section-label" data-astro-cid-jxnjfbl4>Table of contents</div> <nav class="toc-nav" data-astro-cid-jxnjfbl4> <a href="#part-1-flutter-is-two-programs-stacked-on-top-of-each-other" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 1: Flutter is two programs stacked on top of each other </a><a href="#part-2-what-runapp-actually-does" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 2: What runApp() actually does </a><a href="#part-3-the-three-trees" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 3: The three trees </a><a href="#widgets-are-blueprints" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Widgets are blueprints </a><a href="#elements-are-the-site-managers" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Elements are the site managers </a><a href="#renderobjects-are-the-building" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> RenderObjects are the building </a><a href="#a-tiny-widget-that-uses-all-three-trees" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> A tiny widget that uses all three trees </a><a href="#part-4-reconciliation-or-how-the-site-manager-compares-blueprints" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 4: Reconciliation, or how the site manager compares blueprints </a><a href="#why-keys-exist" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Why keys exist </a><a href="#part-5-what-setstate-actually-does" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 5: What setState() actually does </a><a href="#the-state-lifecycle" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> The State lifecycle </a><a href="#part-6-inheritedwidget-the-office-notice-board" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 6: InheritedWidget, the office notice board </a><a href="#part-7-layout-constraints-go-down-sizes-go-up" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 7: Layout, constraints go down, sizes go up </a><a href="#why-layout-is-fast-relayout-boundaries" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Why layout is fast: relayout boundaries </a><a href="#part-8-painting-and-layers" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 8: Painting and layers </a><a href="#part-9-one-frame-from-vsync-to-glass" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 9: One frame, from vsync to glass </a><a href="#the-16-ms-budget-is-really-two-budgets" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> The 16 ms budget is really two budgets </a><a href="#part-10-the-engines-threads-and-impeller" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 10: The engine’s threads, and Impeller </a><a href="#impeller" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Impeller </a><a href="#part-11-darts-event-loop-and-isolates" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 11: Dart’s event loop and isolates </a><a href="#part-12-talking-to-android-and-ios" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 12: Talking to Android and iOS </a><a href="#platform-channels" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Platform channels </a><a href="#dart-ffi" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Dart FFI </a><a href="#platform-views" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> Platform views </a><a href="#part-13-how-hot-reload-works" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 13: How hot reload works </a><a href="#part-14-symptoms-causes-and-fixes" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Part 14: Symptoms, causes and fixes </a><a href="#putting-it-all-together" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Putting it all together </a><a href="#whats-next" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> What’s next </a> </nav> </aside> </div>  <div class="reply-cta card" data-astro-cid-jxnjfbl4> <div class="reply-cta__inner" data-astro-cid-jxnjfbl4> <div data-astro-cid-jxnjfbl4> <p class="reply-cta__label" data-astro-cid-jxnjfbl4>Thoughts on this?</p> <p class="reply-cta__sub" data-astro-cid-jxnjfbl4>Hit reply — I read every email.</p> </div> <a href="mailto:hello@demola.dev?subject=Re: Flutter%20Internals%3A%20A%20Deep%20Dive&#38;body=Hi Ademola,%0A%0A" class="glass reply-btn" data-astro-cid-jxnjfbl4>
+hello@demola.dev
+</a> </div> </div>  <div class="comments-wrap" data-astro-cid-jxnjfbl4> <style>astro-island,astro-slot,astro-static-slot{display:contents}</style><script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).only=e;window.dispatchEvent(new Event("astro:only"));})();</script><script>(()=>{var A=Object.defineProperty;var g=(i,o,a)=>o in i?A(i,o,{enumerable:!0,configurable:!0,writable:!0,value:a}):i[o]=a;var d=(i,o,a)=>g(i,typeof o!="symbol"?o+"":o,a);{let i={0:t=>m(t),1:t=>a(t),2:t=>new RegExp(t),3:t=>new Date(t),4:t=>new Map(a(t)),5:t=>new Set(a(t)),6:t=>BigInt(t),7:t=>new URL(t),8:t=>new Uint8Array(t),9:t=>new Uint16Array(t),10:t=>new Uint32Array(t),11:t=>1/0*t},o=t=>{let[l,e]=t;return l in i?i[l](e):void 0},a=t=>t.map(o),m=t=>typeof t!="object"||t===null?t:Object.fromEntries(Object.entries(t).map(([l,e])=>[l,o(e)]));class y extends HTMLElement{constructor(){super(...arguments);d(this,"Component");d(this,"hydrator");d(this,"hydrate",async()=>{var b;if(!this.hydrator||!this.isConnected)return;let e=(b=this.parentElement)==null?void 0:b.closest("astro-island[ssr]");if(e){e.addEventListener("astro:hydrate",this.hydrate,{once:!0});return}let c=this.querySelectorAll("astro-slot"),n={},h=this.querySelectorAll("template[data-astro-template]");for(let r of h){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("data-astro-template")||"default"]=r.innerHTML,r.remove())}for(let r of c){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("name")||"default"]=r.innerHTML)}let p;try{p=this.hasAttribute("props")?m(JSON.parse(this.getAttribute("props"))):{}}catch(r){let s=this.getAttribute("component-url")||"<unknown>",v=this.getAttribute("component-export");throw v&&(s+=` (export ${v})`),console.error(`[hydrate] Error parsing props for component ${s}`,this.getAttribute("props"),r),r}let u;await this.hydrator(this)(this.Component,p,n,{client:this.getAttribute("client")}),this.removeAttribute("ssr"),this.dispatchEvent(new CustomEvent("astro:hydrate"))});d(this,"unmount",()=>{this.isConnected||this.dispatchEvent(new CustomEvent("astro:unmount"))})}disconnectedCallback(){document.removeEventListener("astro:after-swap",this.unmount),document.addEventListener("astro:after-swap",this.unmount,{once:!0})}connectedCallback(){if(!this.hasAttribute("await-children")||document.readyState==="interactive"||document.readyState==="complete")this.childrenConnectedCallback();else{let e=()=>{document.removeEventListener("DOMContentLoaded",e),c.disconnect(),this.childrenConnectedCallback()},c=new MutationObserver(()=>{var n;((n=this.lastChild)==null?void 0:n.nodeType)===Node.COMMENT_NODE&&this.lastChild.nodeValue==="astro:end"&&(this.lastChild.remove(),e())});c.observe(this,{childList:!0}),document.addEventListener("DOMContentLoaded",e)}}async childrenConnectedCallback(){let e=this.getAttribute("before-hydration-url");e&&await import(e),this.start()}async start(){let e=JSON.parse(this.getAttribute("opts")),c=this.getAttribute("client");if(Astro[c]===void 0){window.addEventListener(`astro:${c}`,()=>this.start(),{once:!0});return}try{await Astro[c](async()=>{let n=this.getAttribute("renderer-url"),[h,{default:p}]=await Promise.all([import(this.getAttribute("component-url")),n?import(n):()=>()=>{}]),u=this.getAttribute("component-export")||"default";if(!u.includes("."))this.Component=h[u];else{this.Component=h;for(let f of u.split("."))this.Component=this.Component[f]}return this.hydrator=p,this.hydrate},e,this)}catch(n){console.error(`[astro-island] Error hydrating ${this.getAttribute("component-url")}`,n)}}attributeChangedCallback(){this.hydrate()}}d(y,"observedAttributes",["props"]),customElements.get("astro-island")||customElements.define("astro-island",y)}})();</script><astro-island uid="Z6oyip" component-url="/_astro/Comments.CcLuMn2q.js" component-export="default" renderer-url="/_astro/client.CQ_Ps7nf.js" props="{&quot;data-astro-cid-jxnjfbl4&quot;:[0,true]}" ssr client="only" opts="{&quot;name&quot;:&quot;Comments&quot;,&quot;value&quot;:&quot;react&quot;}"></astro-island> </div>  <div class="art-prevnext" data-astro-cid-jxnjfbl4> <a href="/writing/building-rodinia-synchronous-kv-database-flutter-rust" class="prevnext-link" data-astro-cid-jxnjfbl4> <span class="prevnext-dir" data-astro-cid-jxnjfbl4>← Previous</span> <span class="prevnext-title" data-astro-cid-jxnjfbl4>Building A Synchronous Native Key-Value Database for Flutter + Rust</span> </a> <a href="/writing/master-concurrency-kotlin-fundamentals" class="prevnext-link prevnext-link--right" data-astro-cid-jxnjfbl4> <span class="prevnext-dir" data-astro-cid-jxnjfbl4>Next →</span> <span class="prevnext-title" data-astro-cid-jxnjfbl4>Master Concurrency in Kotlin: The Fundamentals</span> </a> </div> </div> <script type="module">const r='a[href], button, [role="button"], .seg, summary';let n=null;function c(t){n??=new AudioContext,n.state==="suspended"&&n.resume();const e=n.currentTime,a=n.createOscillator(),i=n.createGain();a.type="sine",a.frequency.setValueAtTime(t,e),a.frequency.exponentialRampToValueAtTime(t*.55,e+.04),i.gain.setValueAtTime(1e-4,e),i.gain.exponentialRampToValueAtTime(.06,e+.004),i.gain.exponentialRampToValueAtTime(1e-4,e+.045),a.connect(i).connect(n.destination),a.start(e),a.stop(e+.05)}function o(t){c(t.closest(".glass")?520:1250)}function s(t){const e=t.target?.closest?.(r);return!e||e.matches(':disabled, [aria-disabled="true"]')?null:e}document.addEventListener("pointerdown",t=>{if(t.button!==0)return;const e=s(t);e&&o(e)},{capture:!0,passive:!0});document.addEventListener("click",t=>{if(t.detail!==0)return;const e=s(t);e&&o(e)},{capture:!0});</script> </body> </html>  <script type="module" src="/_astro/_slug_.astro_astro_type_script_index_0_lang.Ikt-jeNL.js"></script>

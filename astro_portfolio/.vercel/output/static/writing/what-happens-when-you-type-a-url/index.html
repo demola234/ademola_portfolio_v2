@@ -1,0 +1,139 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="index, follow"><meta name="author" content="Ademola Kolawole"><meta name="description" content="DNS, TCP, TLS and HTTP explained with one office-visit analogy: where the round trips go, why new connections make apps slow, and how keep-alive, HTTP/2, CDNs and connection pools fix it."><meta name="keywords" content="Ademola Kolawole, Product Engineer, Platform Engineer, Software Engineer, Mobile Developer, Flutter, iOS, Android, Go, Portfolio"><!-- Open Graph --><meta property="og:title" content="What Actually Happens When You Type a URL and Hit Enter — Ademola Kolawole"><meta property="og:description" content="DNS, TCP, TLS and HTTP explained with one office-visit analogy: where the round trips go, why new connections make apps slow, and how keep-alive, HTTP/2, CDNs and connection pools fix it."><meta property="og:url" content="https://demola.dev/writing/what-happens-when-you-type-a-url/"><meta property="og:type" content="article"><meta property="og:image" content="https://demola.dev/writing/what-happens-url/1-whole-journey.gif"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="Ademola Kolawole"><!-- Twitter --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="What Actually Happens When You Type a URL and Hit Enter — Ademola Kolawole"><meta name="twitter:description" content="DNS, TCP, TLS and HTTP explained with one office-visit analogy: where the round trips go, why new connections make apps slow, and how keep-alive, HTTP/2, CDNs and connection pools fix it."><meta name="twitter:image" content="https://demola.dev/writing/what-happens-url/1-whole-journey.gif"><meta name="twitter:creator" content="@demola234"><meta name="theme-color" content="#0c0c0c"><link rel="canonical" href="https://demola.dev/writing/what-happens-when-you-type-a-url/"><!-- Favicon --><link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png"><link rel="icon" href="/favicon/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png"><!-- Structured data --><script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Ademola Kolawole",
+        "url": "https://demola.dev",
+        "jobTitle": "Product Engineer",
+        "knowsAbout": ["Flutter", "iOS", "Android", "Go", "Mobile Development"],
+        "sameAs": [
+          "https://github.com/demola234",
+          "https://twitter.com/demola234",
+          "https://linkedin.com/in/ademola-kolawole"
+        ]
+      }
+    </script><meta name="generator" content="Astro v5.16.11"><title>What Actually Happens When You Type a URL and Hit Enter — Ademola Kolawole</title><link rel="stylesheet" href="/_astro/experience.BnaL4Ul7.css">
+<link rel="stylesheet" href="/_astro/_slug_.EoelrLLk.css"></head> <body> <div class="site-wrapper">   <div class="art-statusbar" data-astro-cid-jxnjfbl4> <a href="/writing" class="art-back mono" data-astro-cid-jxnjfbl4>← demola.dev / writing</a> <span class="art-read mono" data-astro-cid-jxnjfbl4>8 min read</span> </div>  <div class="share-bar" data-astro-cid-jxnjfbl4>   <span class="share-divider" aria-hidden="true" data-astro-cid-jxnjfbl4></span> <span class="share-label" data-astro-cid-jxnjfbl4>Share</span> <a href="https://twitter.com/intent/tweet?text=What%20Actually%20Happens%20When%20You%20Type%20a%20URL%20and%20Hit%20Enter&url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fwhat-happens-when-you-type-a-url" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on X" data-astro-cid-jxnjfbl4>X</a> <a href="https://linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fwhat-happens-when-you-type-a-url" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on LinkedIn" data-astro-cid-jxnjfbl4>in</a> <a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fdemola.dev%2Fwriting%2Fwhat-happens-when-you-type-a-url" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on Facebook" data-astro-cid-jxnjfbl4>f</a> <button onclick="navigator.clipboard.writeText(window.location.href)" class="btn-ghost btn-icon share-icon" aria-label="Copy link" data-astro-cid-jxnjfbl4>⧉</button> </div>  <header class="art-header" data-astro-cid-jxnjfbl4> <div class="art-tags" data-astro-cid-jxnjfbl4> <span class="badge" data-astro-cid-jxnjfbl4>system-design</span><span class="badge" data-astro-cid-jxnjfbl4>networking</span><span class="badge" data-astro-cid-jxnjfbl4>http</span><span class="badge" data-astro-cid-jxnjfbl4>performance</span> </div> <h1 class="art-title" data-astro-cid-jxnjfbl4>What Actually Happens When You Type a URL and Hit Enter</h1> <div class="art-meta mono" data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>DNS, TCP, TLS and HTTP explained with one office-visit analogy: where the round trips go, why new connections make apps slow, and how keep-alive, HTTP/2, CDNs and connection pools fix it.</span> <span data-astro-cid-jxnjfbl4>·</span> <span data-astro-cid-jxnjfbl4>Thu, Dec 24, 2026</span> </div> <!-- byline --> <div class="art-byline" data-astro-cid-jxnjfbl4> <div class="byline-avatar" data-astro-cid-jxnjfbl4> <img src="/memoji.png" alt="Ademola" style="width:100%;transform:scale(1.4) translateY(4px)" data-astro-cid-jxnjfbl4> </div> <div style="flex:1" data-astro-cid-jxnjfbl4> <div class="byline-name" data-astro-cid-jxnjfbl4>Ademola Kolawole</div> <div class="byline-role" data-astro-cid-jxnjfbl4>Product Engineer · Mobile &amp; Platform</div> </div> </div> </header>  <div class="art-cover" data-astro-cid-jxnjfbl4> <img src="/writing/what-happens-url/1-whole-journey.gif" alt="What Actually Happens When You Type a URL and Hit Enter" loading="lazy" decoding="async" data-astro-cid-jxnjfbl4> </div> <div class="art-layout" data-astro-cid-jxnjfbl4> <article class="art-body prose" data-astro-cid-jxnjfbl4> <p>You type a URL, hit enter, and the page shows up. It feels like one thing happened.</p>
+<p>It wasn’t one thing. Before the server even saw your request, your browser had to find out where the server lives, call it, and agree on a secret way of talking to it. All of that takes time, and any part of it can fail.</p>
+<p>This is also a very common system design interview question: “walk me through what happens when a user hits your API”. So let’s walk through it, slowly, and I’ll explain the big words as we meet them.</p>
+<h2 id="think-of-it-like-visiting-an-office">Think of it like visiting an office</h2>
+<p>Say you want to ask a company one question, and their office is in a huge building you’ve never been to.</p>
+<p>You ask reception which floor they’re on. You go up and knock, and someone answers. They show you some ID so you know you’re in the right office, and you both step into a private room. Now you can finally ask your question.</p>
+<p>Here’s how that maps to the web:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>At the office</th><th>On the web</th></tr></thead><tbody><tr><td>Asking reception for the floor</td><td>DNS</td></tr><tr><td>Knocking and getting an answer</td><td>TCP handshake</td></tr><tr><td>Checking ID and going somewhere private</td><td>TLS handshake</td></tr><tr><td>Asking your question</td><td>HTTP request</td></tr><tr><td>Getting your answer</td><td>HTTP response</td></tr></tbody></table>
+<p>Now imagine going back downstairs and starting all over again for your second question. Keep that in mind because many slow apps do exactly that.</p>
+<p><img src="/writing/what-happens-url/1-whole-journey.gif" alt="You type a URL, then DNS, TCP and TLS happen before the HTTP request goes out. The server does its work, the response comes back and the browser draws the page." loading="lazy" decoding="async" width="1200" height="1152"></p>
+<h2 id="first-whats-a-round-trip">First, what’s a round trip?</h2>
+<p>A <strong>round trip</strong> is one message going out and the reply coming back. You say something, you wait, you hear back.</p>
+<p>I’m starting here because most of the waiting in this article is round trips. If your server is far away, each one costs more, and no amount of clean code changes that.</p>
+<h2 id="step-1-dns-where-does-this-server-live">Step 1: DNS, where does this server live?</h2>
+<p>Computers don’t find each other with names like <code>demola.dev</code>. They use IP addresses, which are just numbers. <strong>DNS</strong> is the system that turns names into numbers, a bit like the contacts app on your phone.</p>
+<p>Your browser tries the easy options first. Did I look this up recently? No? Does the operating system remember it? If nobody remembers, it asks a <strong>resolver</strong>, a server whose whole job is finding these answers. Your internet provider usually gives you one, but there are public ones too, like Google’s 8.8.8.8 and Cloudflare’s 1.1.1.1.</p>
+<p>If the resolver doesn’t know either, it asks around. The root servers tell it who handles <code>.dev</code>. The <code>.dev</code> servers tell it who handles <code>demola.dev</code>. That last server has the actual answer.</p>
+<p><img src="/writing/what-happens-url/2-dns-lookup.gif" alt="The browser, the operating system and the resolver are checked in turn. If none of them remembers the IP address, the resolver asks a root server, the .dev server and then demola.dev&#x27;s name server." loading="lazy" decoding="async" width="1200" height="1032"></p>
+<p>That’s a lot of asking, so the answer gets saved for a while. How long is decided by a number called the <strong>TTL</strong> (time to live). It’s also why you can change your domain settings and still see the old site for some time: someone along the way is still holding on to the old answer.</p>
+<h2 id="step-2-tcp-hello-can-you-hear-me">Step 2: TCP, hello, can you hear me?</h2>
+<p>Now we have an address, so we can call the server. <strong>TCP</strong> is what ensures everything we send arrives and in the right order. Before it carries any data, both sides do a quick check called the three-way handshake:</p>
+<ol>
+<li><strong>SYN</strong>: “Hello, can you hear me?”</li>
+<li><strong>SYN-ACK</strong>: “Yes, I can hear you. Can you hear me?”</li>
+<li><strong>ACK</strong>: “Yes. Let’s talk.”</li>
+</ol>
+<p>It’s how most phone calls with bad network start.</p>
+<p>It’s three messages, but you only wait for one round trip. Once your browser sends the last ACK, it can continue without waiting for a reply.</p>
+<h2 id="step-3-tls-are-you-really-who-you-say-you-are">Step 3: TLS, are you really who you say you are?</h2>
+<p>We’re connected, but anyone sitting between you and the server could read what you’re sending. You don’t want that for a password or a bank transfer. <strong>TLS</strong> fixes it, and it’s the S in HTTPS.</p>
+<p>Two things happen here. The server shows a <strong>certificate</strong>, which is basically an ID card signed by an organisation your browser already trusts. Then both sides agree on a secret key, and everything after that is scrambled with it.</p>
+<p>This adds one more round trip on the newer version (TLS 1.3) and two on the older one (TLS 1.2).</p>
+<p><img src="/writing/what-happens-url/3-browser-and-server.gif" alt="Messages between the browser, the DNS resolver and the server: the DNS lookup, the TCP handshake, the TLS handshake, then the HTTP request and response." loading="lazy" decoding="async" width="1200" height="1323"></p>
+<p>Look at how far down the HTTP request is. That’s the part we usually think of as “the request”.</p>
+<h2 id="step-4-http-finally-asking-the-question">Step 4: HTTP, finally asking the question</h2>
+<p>The request itself is quite simple. It has:</p>
+<ul>
+<li><strong>A method</strong>, what you want to do. <code>GET</code> to read something, <code>POST</code> to send something.</li>
+<li><strong>A path</strong>, what you want it from, like <code>/writing</code>.</li>
+<li><strong>Headers</strong>, extra details like your login token or the type of data you’re sending.</li>
+<li><strong>A body</strong>, the actual data, if you’re sending any.</li>
+</ul>
+<p>The server reads it, does its work (maybe talks to a database) and replies with a status code, some headers and usually a body. 200 means it worked, 404 means it couldn’t find what you asked for, and 500 means something broke on their side.</p>
+<p>Then the browser takes what came back and draws the page.</p>
+<p>By the way, none of this is only for browsers. Your mobile app does the same thing when it calls an API, and so does one backend service calling another. Whoever is asking is the <strong>client</strong>.</p>
+<h2 id="why-is-my-app-slow-then">Why is my app slow then?</h2>
+<p>Let’s put numbers on it. These are made up to keep the maths easy: one round trip takes 50 ms, DNS is already saved, and the server replies instantly.</p>
+<p>A brand-new connection requires three round trips: one for TCP, one for TLS, and one for the request. That’s 150 ms, and only 50 ms of it was your actual question.</p>
+<p>Now make 10 requests, one after the other:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th>How it adds up</th><th>Total</th></tr></thead><tbody><tr><td>New connection every time</td><td>10 × 150 ms</td><td>1,500 ms</td></tr><tr><td>Same connection reused</td><td>100 ms setup + 10 × 50 ms</td><td>600 ms</td></tr></tbody></table>
+<p>Same server, same code, same 10 requests. One of them just keeps going back down to reception.</p>
+<p><img src="/writing/what-happens-url/4-new-vs-reused-connection.gif" alt="Ten requests take 1,500 ms with a new connection every time and 600 ms with one reused connection." loading="lazy" decoding="async" width="1200" height="822"></p>
+<p>So before you start rewriting your backend, check where the time is going. You could spend a week making a query faster when the real problem is that your app opens a new connection for every call.</p>
+<h2 id="how-do-we-make-it-faster">How do we make it faster?</h2>
+<p>You either make fewer trips or make each trip shorter.</p>
+<p><strong>Keep the connection open.</strong> This is called keep-alive. You do the handshakes once and send many requests through the same connection. Most HTTP clients do this for you, as long as you don’t create a new client for every request. That one is easy to miss.</p>
+<p><strong>Send many requests at once.</strong> HTTP/2 lets a single connection carry multiple requests simultaneously, so a page with 80 images doesn’t need 80 connections. HTTP/3 goes further: it replaces TCP with a protocol called QUIC, which combines connection and security steps.</p>
+<p><strong>Move closer.</strong> A <strong>CDN</strong> keeps copies of your files on servers around the world. Someone in Lagos can retrieve your images from a nearby server instead of waiting on one in the US.</p>
+<p><strong>Do the same on the backend.</strong> Opening a database connection is expensive too, so servers keep a few open and share them between requests. That’s a <strong>connection pool</strong>, and it’s the same idea as keep-alive.</p>
+<h2 id="one-more-thing-the-server-forgets-you">One more thing: the server forgets you</h2>
+<p>HTTP is <strong>stateless</strong>. Every request is treated like the first time you’ve met, which is why your app sends its token with every call.</p>
+<p>It sounds annoying, but it’s really useful. If no server has to remember you, any server can answer you. So when one server can’t handle the traffic, you add another one and share the requests between them. You’ll see this again anytime people talk about scaling.</p>
+<h2 id="if-someone-asks-you-in-an-interview">If someone asks you in an interview</h2>
+<p>This is the short version:</p>
+<ol>
+<li>DNS maps a name to an IP address.</li>
+<li>TCP opens a reliable connection.</li>
+<li>TLS verifies who the server is and encrypts the connection.</li>
+<li>HTTP sends the request and brings back the response.</li>
+<li>You keep the connection open so you don’t pay for steps 2 and 3 again.</li>
+</ol>
+<p>Then talk about what you’d do when it’s slow. Fewer trips, shorter trips.</p>
+<p>Next time a page takes forever to load, open the network tab in your browser’s dev tools and click on a request. You’ll see most of these steps there, each with its own time. It’s a nice way to find out who’s really wasting your time.</p> </article> <aside class="art-toc" aria-label="Table of contents" data-astro-cid-jxnjfbl4> <div class="toc-head section-label" data-astro-cid-jxnjfbl4>Table of contents</div> <nav class="toc-nav" data-astro-cid-jxnjfbl4> <a href="#think-of-it-like-visiting-an-office" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Think of it like visiting an office </a><a href="#first-whats-a-round-trip" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> First, what’s a round trip? </a><a href="#step-1-dns-where-does-this-server-live" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Step 1: DNS, where does this server live? </a><a href="#step-2-tcp-hello-can-you-hear-me" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Step 2: TCP, hello, can you hear me? </a><a href="#step-3-tls-are-you-really-who-you-say-you-are" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Step 3: TLS, are you really who you say you are? </a><a href="#step-4-http-finally-asking-the-question" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Step 4: HTTP, finally asking the question </a><a href="#why-is-my-app-slow-then" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Why is my app slow then? </a><a href="#how-do-we-make-it-faster" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> How do we make it faster? </a><a href="#one-more-thing-the-server-forgets-you" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> One more thing: the server forgets you </a><a href="#if-someone-asks-you-in-an-interview" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> If someone asks you in an interview </a> </nav> </aside> </div>  <div class="reply-cta card" data-astro-cid-jxnjfbl4> <div class="reply-cta__inner" data-astro-cid-jxnjfbl4> <div data-astro-cid-jxnjfbl4> <p class="reply-cta__label" data-astro-cid-jxnjfbl4>Thoughts on this?</p> <p class="reply-cta__sub" data-astro-cid-jxnjfbl4>Hit reply — I read every email.</p> </div> <a href="mailto:hello@demola.dev?subject=Re: What%20Actually%20Happens%20When%20You%20Type%20a%20URL%20and%20Hit%20Enter&#38;body=Hi Ademola,%0A%0A" class="glass reply-btn" data-astro-cid-jxnjfbl4>
+hello@demola.dev
+</a> </div> </div>  <div class="comments-wrap" data-astro-cid-jxnjfbl4> <style>astro-island,astro-slot,astro-static-slot{display:contents}</style><script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).only=e;window.dispatchEvent(new Event("astro:only"));})();</script><script>(()=>{var A=Object.defineProperty;var g=(i,o,a)=>o in i?A(i,o,{enumerable:!0,configurable:!0,writable:!0,value:a}):i[o]=a;var d=(i,o,a)=>g(i,typeof o!="symbol"?o+"":o,a);{let i={0:t=>m(t),1:t=>a(t),2:t=>new RegExp(t),3:t=>new Date(t),4:t=>new Map(a(t)),5:t=>new Set(a(t)),6:t=>BigInt(t),7:t=>new URL(t),8:t=>new Uint8Array(t),9:t=>new Uint16Array(t),10:t=>new Uint32Array(t),11:t=>1/0*t},o=t=>{let[l,e]=t;return l in i?i[l](e):void 0},a=t=>t.map(o),m=t=>typeof t!="object"||t===null?t:Object.fromEntries(Object.entries(t).map(([l,e])=>[l,o(e)]));class y extends HTMLElement{constructor(){super(...arguments);d(this,"Component");d(this,"hydrator");d(this,"hydrate",async()=>{var b;if(!this.hydrator||!this.isConnected)return;let e=(b=this.parentElement)==null?void 0:b.closest("astro-island[ssr]");if(e){e.addEventListener("astro:hydrate",this.hydrate,{once:!0});return}let c=this.querySelectorAll("astro-slot"),n={},h=this.querySelectorAll("template[data-astro-template]");for(let r of h){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("data-astro-template")||"default"]=r.innerHTML,r.remove())}for(let r of c){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("name")||"default"]=r.innerHTML)}let p;try{p=this.hasAttribute("props")?m(JSON.parse(this.getAttribute("props"))):{}}catch(r){let s=this.getAttribute("component-url")||"<unknown>",v=this.getAttribute("component-export");throw v&&(s+=` (export ${v})`),console.error(`[hydrate] Error parsing props for component ${s}`,this.getAttribute("props"),r),r}let u;await this.hydrator(this)(this.Component,p,n,{client:this.getAttribute("client")}),this.removeAttribute("ssr"),this.dispatchEvent(new CustomEvent("astro:hydrate"))});d(this,"unmount",()=>{this.isConnected||this.dispatchEvent(new CustomEvent("astro:unmount"))})}disconnectedCallback(){document.removeEventListener("astro:after-swap",this.unmount),document.addEventListener("astro:after-swap",this.unmount,{once:!0})}connectedCallback(){if(!this.hasAttribute("await-children")||document.readyState==="interactive"||document.readyState==="complete")this.childrenConnectedCallback();else{let e=()=>{document.removeEventListener("DOMContentLoaded",e),c.disconnect(),this.childrenConnectedCallback()},c=new MutationObserver(()=>{var n;((n=this.lastChild)==null?void 0:n.nodeType)===Node.COMMENT_NODE&&this.lastChild.nodeValue==="astro:end"&&(this.lastChild.remove(),e())});c.observe(this,{childList:!0}),document.addEventListener("DOMContentLoaded",e)}}async childrenConnectedCallback(){let e=this.getAttribute("before-hydration-url");e&&await import(e),this.start()}async start(){let e=JSON.parse(this.getAttribute("opts")),c=this.getAttribute("client");if(Astro[c]===void 0){window.addEventListener(`astro:${c}`,()=>this.start(),{once:!0});return}try{await Astro[c](async()=>{let n=this.getAttribute("renderer-url"),[h,{default:p}]=await Promise.all([import(this.getAttribute("component-url")),n?import(n):()=>()=>{}]),u=this.getAttribute("component-export")||"default";if(!u.includes("."))this.Component=h[u];else{this.Component=h;for(let f of u.split("."))this.Component=this.Component[f]}return this.hydrator=p,this.hydrate},e,this)}catch(n){console.error(`[astro-island] Error hydrating ${this.getAttribute("component-url")}`,n)}}attributeChangedCallback(){this.hydrate()}}d(y,"observedAttributes",["props"]),customElements.get("astro-island")||customElements.define("astro-island",y)}})();</script><astro-island uid="Z6oyip" component-url="/_astro/Comments.CcLuMn2q.js" component-export="default" renderer-url="/_astro/client.CQ_Ps7nf.js" props="{&quot;data-astro-cid-jxnjfbl4&quot;:[0,true]}" ssr client="only" opts="{&quot;name&quot;:&quot;Comments&quot;,&quot;value&quot;:&quot;react&quot;}"></astro-island> </div>  <div class="art-prevnext" data-astro-cid-jxnjfbl4> <a href="/writing/master-concurrency-kotlin-fundamentals" class="prevnext-link" data-astro-cid-jxnjfbl4> <span class="prevnext-dir" data-astro-cid-jxnjfbl4>← Previous</span> <span class="prevnext-title" data-astro-cid-jxnjfbl4>Master Concurrency in Kotlin: The Fundamentals</span> </a> <div data-astro-cid-jxnjfbl4></div> </div> </div> <script type="module">const r='a[href], button, [role="button"], .seg, summary';let n=null;function c(t){n??=new AudioContext,n.state==="suspended"&&n.resume();const e=n.currentTime,a=n.createOscillator(),i=n.createGain();a.type="sine",a.frequency.setValueAtTime(t,e),a.frequency.exponentialRampToValueAtTime(t*.55,e+.04),i.gain.setValueAtTime(1e-4,e),i.gain.exponentialRampToValueAtTime(.06,e+.004),i.gain.exponentialRampToValueAtTime(1e-4,e+.045),a.connect(i).connect(n.destination),a.start(e),a.stop(e+.05)}function o(t){c(t.closest(".glass")?520:1250)}function s(t){const e=t.target?.closest?.(r);return!e||e.matches(':disabled, [aria-disabled="true"]')?null:e}document.addEventListener("pointerdown",t=>{if(t.button!==0)return;const e=s(t);e&&o(e)},{capture:!0,passive:!0});document.addEventListener("click",t=>{if(t.detail!==0)return;const e=s(t);e&&o(e)},{capture:!0});</script> </body> </html>  <script type="module" src="/_astro/_slug_.astro_astro_type_script_index_0_lang.Ikt-jeNL.js"></script>
