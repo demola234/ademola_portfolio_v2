@@ -1,9 +1,23 @@
 {
+  "building-rodinia-synchronous-kv-database-flutter-rust": {
+    "file": "/audio/building-rodinia-synchronous-kv-database-flutter-rust.mp3",
+    "timings": "/audio/building-rodinia-synchronous-kv-database-flutter-rust.json",
+    "hash": "5551cdf09ffa2cf8",
+    "engine": "kokoro",
+    "durationSec": 3269
+  },
   "burnout-doesnt-always-look-like-giving-up": {
     "file": "/audio/burnout-doesnt-always-look-like-giving-up.mp3",
     "timings": "/audio/burnout-doesnt-always-look-like-giving-up.json",
     "hash": "25efce3779aeb3eb",
     "durationSec": 270
+  },
+  "caching-is-easy-until-the-data-changes": {
+    "file": "/audio/caching-is-easy-until-the-data-changes.mp3",
+    "timings": "/audio/caching-is-easy-until-the-data-changes.json",
+    "hash": "e9088905c91408ce",
+    "engine": "kokoro",
+    "durationSec": 568
   },
   "dependency-injection-go-uber-fx": {
     "file": "/audio/dependency-injection-go-uber-fx.mp3",
@@ -35,6 +49,13 @@
     "hash": "1d1b54037a2749ec",
     "durationSec": 109
   },
+  "flutter-internals-deep-dive": {
+    "file": "/audio/flutter-internals-deep-dive.mp3",
+    "timings": "/audio/flutter-internals-deep-dive.json",
+    "hash": "8d3511d19dedf347",
+    "engine": "kokoro",
+    "durationSec": 1780
+  },
   "getting-started-jetpack-compose-flutter-perspective": {
     "file": "/audio/getting-started-jetpack-compose-flutter-perspective.mp3",
     "timings": "/audio/getting-started-jetpack-compose-flutter-perspective.json",
@@ -47,6 +68,13 @@
     "hash": "f64fed232167f9c7",
     "durationSec": 73
   },
+  "master-concurrency-kotlin-fundamentals": {
+    "file": "/audio/master-concurrency-kotlin-fundamentals.mp3",
+    "timings": "/audio/master-concurrency-kotlin-fundamentals.json",
+    "hash": "4fa0dc079992a12c",
+    "engine": "kokoro",
+    "durationSec": 1493
+  },
   "the-hidden-cost-of-ai": {
     "file": "/audio/the-hidden-cost-of-ai.mp3",
     "timings": "/audio/the-hidden-cost-of-ai.json",
@@ -58,5 +86,12 @@
     "timings": "/audio/the-illusion-of-working-hard.json",
     "hash": "b24ab37f0462951a",
     "durationSec": 266
+  },
+  "what-happens-when-you-type-a-url": {
+    "file": "/audio/what-happens-when-you-type-a-url.mp3",
+    "timings": "/audio/what-happens-when-you-type-a-url.json",
+    "hash": "934879536b131c12",
+    "engine": "kokoro",
+    "durationSec": 610
   }
 }
