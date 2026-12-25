@@ -541,6 +541,7 @@ pre, code {
   padding: 0.15em 0.4em;
   border-radius: var(--radius-tag);
   font-size: 0.8em;
+  overflow-wrap: anywhere;
 }
 
 /* ─── Reduced motion ────────────────────────────────────────────────────── */

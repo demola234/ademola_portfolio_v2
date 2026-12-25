@@ -199,6 +199,8 @@ static bool canUpdate(Widget oldWidget, Widget newWidget) {
 
 Same type and same key: **update** the existing element (and its render object and `State`) with the new configuration. Otherwise: **throw away** the old element, its render object and its `State`, and build new ones.
 
+![New blueprint, same house: three widgets are drawn, but the element keeps updating the one render object that is already built.](/writing/flutter-internals/people-flutter-1-rebuild.gif)
+
 The full logic in `Element.updateChild` comes down to this table:
 
 | | New widget is `null` | New widget is not `null` |
@@ -245,6 +247,8 @@ Column(children: [
 
 Now `canUpdate` compares keys, the elements are matched to the right widgets wherever they move, and the state moves with them.
 
+![Swapping two tiles: without keys the tick stays in its old position and the wrong task is ticked; with keys the state moves with its tile.](/writing/flutter-internals/people-flutter-2-keys.gif)
+
 > **Which key?** `ValueKey(id)` for items with a stable ID, `ObjectKey(item)` when identity is the object itself, `UniqueKey()` to force a fresh element every build (rarely what you want). `GlobalKey` is special: it lets an element **move to a different parent** and keep its state, and lets you reach its `State` from outside. It's also expensive, because Flutter keeps a global registry of them. Use it sparingly.
 
 ## Part 5: What setState() actually does
@@ -269,6 +273,8 @@ void markNeedsBuild() {
 ```
 
 `scheduleBuildFor` adds the element to a list of dirty elements and, if this is the first dirty element, asks the engine for a new frame. **Nothing is rebuilt until that frame arrives.** Call `setState` ten times in one event handler and you still get one rebuild.
+
+![Three setState calls, one rebuild: each call marks the widget dirty, and it is rebuilt once when the next frame arrives.](/writing/flutter-internals/people-flutter-3-setstate.gif)
 
 When the frame arrives, `BuildOwner.buildScope` sorts the dirty elements **by depth** and rebuilds them top-down. Parents go first because rebuilding a parent might rebuild (or remove) the child anyway, and there's no point building a child twice.
 
@@ -303,6 +309,8 @@ static ThemeData of(BuildContext context) {
 
 The office has a notice board in the hallway. Anyone who reads it signs a list next to it. When the notice changes, only the people on the list are told.
 
+![Only the people on the list are told: when the theme changes to dark, the widgets that signed the notice board rebuild and the others don't.](/writing/flutter-internals/people-flutter-4-notice-board.gif)
+
 This is the mechanism under `Provider`, `Riverpod`'s `ProviderScope`, `MediaQuery`, `Theme` and `Navigator`. It also explains a common performance bug: `MediaQuery.of(context)` registers a dependency on **all** of `MediaQueryData`, so your widget rebuilds when the keyboard opens even if you only wanted the screen width. `MediaQuery.sizeOf(context)` depends on the size alone.
 
 ## Part 7: Layout, constraints go down, sizes go up
@@ -326,6 +334,8 @@ runApp(Center(child: Container(width: 100, height: 100, color: Colors.red)));
 ```
 
 The root of the app gives its child **tight** constraints: exactly the screen size. The container asks for 100 × 100, but a tight constraint leaves no choice, so it fills the screen. `Center` takes the tight screen constraints, fills the screen itself, and passes **loose** constraints (anything from 0 up to the screen size) down to its child. Now 100 × 100 is allowed.
+
+![You asked for 100 by 100: at the root a tight constraint forces the full screen size, while inside Center a loose constraint gives exactly 100 by 100.](/writing/flutter-internals/people-flutter-5-constraints.gif)
 
 The same rule explains the classic error **"Vertical viewport was given unbounded height."** A `Column` gives its children unbounded height so they can be as tall as they like. A `ListView` wants to be as tall as possible. Infinite height inside infinite height has no answer, so layout throws. `Expanded` fixes it by giving the list a bounded height: whatever space the column has left.
 
@@ -363,6 +373,8 @@ Stack(
 The spinner animates 60 times a second. Without the boundary, each frame repaints the background too. With it, the background's layer is kept and only the spinner's layer is redrawn.
 
 Instead of repainting the whole house because a lamp flickered, the photographer keeps a photo of each room and only retakes the room with the lamp.
+
+![The lamp flickers three times: with no boundary every room is repainted, while a RepaintBoundary repaints only the lamp's room.](/writing/flutter-internals/people-flutter-6-repaint-boundary.gif)
 
 `ListView` items, routes and many animated widgets already get repaint boundaries automatically. Don't sprinkle them everywhere: every layer costs memory and compositing time. Add one when DevTools' **"Highlight repaints"** shows a large area flashing for a small change.
 
@@ -473,6 +485,8 @@ final data = await Isolate.run(() => jsonDecode(hugeJsonString));
 ```
 
 `Isolate.run` spawns an isolate, runs the function there, sends the result back and shuts the isolate down. Your UI isolate keeps building frames the whole time. (`compute()` from Flutter does the same thing.)
+
+![Who opens the 5 MB of JSON: decoding on the UI isolate misses 14 frames, while Isolate.run hands it to another isolate and misses none.](/writing/flutter-internals/people-flutter-7-isolates.gif)
 
 Isolates are separate offices. They can't read each other's filing cabinets; they can only send letters. Messages between isolates are normally **copied**. `Isolate.run` avoids that for its result by handing it back with `Isolate.exit`, which transfers the object instead of copying it, and `TransferableTypedData` does the same for large byte buffers you send yourself. For a deeper comparison of isolates and native threads, see my note on [Dart isolates vs Rust threads](/notes/dart-isolates-vs-rust-threads).
 

@@ -604,15 +604,18 @@ const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
 
   :global(.prose ol) { counter-reset: li; }
   :global(.prose ol li) {
-    display: flex;
-    gap: 14px;
-    align-items: flex-start;
+    position: relative;
+    padding-left: 42px;
+    min-height: 28px;
     color: var(--text-1);
+    overflow-wrap: anywhere;
   }
   :global(.prose ol li::before) {
     counter-increment: li;
     content: counter(li, decimal-leading-zero);
-    flex: none;
+    position: absolute;
+    left: 0;
+    top: 0;
     width: 28px;
     height: 28px;
     margin-top: 1px;
