@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import NewsletterPrompt from '../components/NewsletterPrompt.astro';
 
 interface Props {
   title?: string;
@@ -80,6 +81,7 @@ const ogImageURL = new URL(ogImage, Astro.site ?? 'https://demola.dev').href;
     <div class="site-wrapper">
       <slot />
     </div>
+    <NewsletterPrompt />
     <script>
       import '../scripts/click-sound';
     </script>

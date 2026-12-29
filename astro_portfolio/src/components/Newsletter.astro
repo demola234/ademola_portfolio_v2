@@ -41,8 +41,10 @@ const { class: className } = Astro.props;
 
 <script>
   // The form opens Buttondown's confirmation in a new tab; swap the form for a note here.
-  document.querySelectorAll<HTMLFormElement>('form[data-newsletter]').forEach((form) => {
+  document.querySelectorAll<HTMLFormElement>('form.newsletter__form').forEach((form) => {
     form.addEventListener('submit', () => {
+      // Stops the first-visit prompt (NewsletterPrompt) from showing later.
+      try { localStorage.setItem('newsletter:subscribed', '1'); } catch {}
       setTimeout(() => {
         form.hidden = true;
         const done = form.parentElement?.querySelector<HTMLElement>('.newsletter__done');
