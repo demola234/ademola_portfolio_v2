@@ -63,7 +63,13 @@ const youtube = [
   <!-- Status bar -->
   <div class="status-bar mono">
     <span>demola.dev</span>
-    <Arcade />
+    <div class="status-bar__actions">
+      <a href="/rss.xml" class="btn-ghost btn-sm status-bar__rss">
+        <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3a10 10 0 0 1 10 10M3 7.5A5.5 5.5 0 0 1 8.5 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="3.6" cy="12.4" r="1.4" fill="currentColor" /></svg>
+        rss
+      </a>
+      <Arcade />
+    </div>
   </div>
 
   <Nav />
@@ -345,6 +351,9 @@ const youtube = [
 
 <style>
   /* Status bar — a kept terminal touch */
+  .status-bar__actions { display: flex; align-items: center; gap: 4px; }
+  .status-bar__rss { gap: 6px; font-family: var(--font-mono); font-weight: 400; text-decoration: none; }
+
   .status-bar {
     display: flex;
     align-items: center;
