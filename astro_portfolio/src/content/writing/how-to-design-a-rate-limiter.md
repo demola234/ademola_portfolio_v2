@@ -7,8 +7,6 @@ tags: ["system-design", "rate-limiting", "redis", "backend"]
 image_url: "/writing/rate-limiter/cover-design-board.png"
 ---
 
-![Cover: a hand-drawn system design board for a rate limiter, with notes, architecture boxes and a token bucket chart](/writing/rate-limiter/cover-design-board.png)
-
 A rate limiter is a distributed counting problem disguised as an algorithm problem.
 
 The job sounds simple: let each client make a certain number of requests, and reject the rest quickly. On a single server, it is simple. You keep a counter in memory and check it on every request.

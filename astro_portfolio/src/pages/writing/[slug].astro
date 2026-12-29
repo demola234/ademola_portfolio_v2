@@ -28,6 +28,10 @@ const formattedDate = post.data.date.toLocaleDateString('en-US', {
   weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
 });
 
+// image_url doubles as the share image. When the same picture already appears in the
+// article body, skip the cover so it isn't shown twice.
+const showCover = !!post.data.image_url && !post.body.includes(`](${post.data.image_url})`);
+
 const audio = (audioManifest as Record<string, AudioEntry>)[post.slug];
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -114,7 +118,7 @@ const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
   </header>
 
   <!-- featured image -->
-  {post.data.image_url && (
+  {showCover && (
     <div class="art-cover">
       <img src={post.data.image_url} alt={post.data.title} loading="lazy" decoding="async" />
     </div>
