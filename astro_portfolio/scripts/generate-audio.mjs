@@ -49,7 +49,9 @@ const TABLE_CUE = "There's a table here. You'll find it in the written article."
 
 const KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 const KOKORO_DTYPE = 'fp32';
-const DEFAULT_KOKORO_VOICE = 'bm_george'; // British male, closest to the ElevenLabs "George"
+const DEFAULT_KOKORO_VOICE = 'af_heart'; // American female, Kokoro's top-rated voice
+// Kokoro narrations made before the manifest recorded a voice all used this one.
+const LEGACY_KOKORO_VOICE = 'bm_george';
 const KOKORO_MAX_CHARS = 300; // one generate() call per sentence; longer ones split at commas
 const MP3_KBPS = 64; // mono speech
 
@@ -445,9 +447,15 @@ async function saveEntry(slug, entry) {
   await writeFile(MANIFEST_PATH, `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
-/** Fingerprint of everything that shapes an article's audio for a given engine. */
-function hashFor(name, text) {
-  const settings = name === 'kokoro' ? `kokoro\0${kokoroVoice}\0${KOKORO_MODEL}\0${KOKORO_DTYPE}` : `${voiceId}\0${MODEL_ID}`;
+const currentVoice = (name) => (name === 'kokoro' ? kokoroVoice : voiceId);
+
+/** The voice an existing manifest entry was made with. */
+const entryVoice = (entry) =>
+  entry.voice ?? ((entry.engine ?? 'elevenlabs') === 'kokoro' ? LEGACY_KOKORO_VOICE : voiceId);
+
+/** Fingerprint of everything that shapes an article's audio for a given engine and voice. */
+function hashFor(name, text, voice = currentVoice(name)) {
+  const settings = name === 'kokoro' ? `kokoro\0${voice}\0${KOKORO_MODEL}\0${KOKORO_DTYPE}` : `${voice}\0${MODEL_ID}`;
   return createHash('sha256').update(`${FORMAT_VERSION}\0${settings}\0${text}`).digest('hex').slice(0, 16);
 }
 
@@ -517,16 +525,16 @@ async function main() {
       continue;
     }
 
-    // Compare against the engine that made the existing audio, so audio made by
-    // ElevenLabs isn't redone just because the default engine changed.
+    // Compare against the engine and voice that made the existing audio, so it isn't
+    // redone just because the default engine or voice changed. Use --force to re-voice.
     const entry = manifest[slug];
-    const unchanged = entry && entry.hash === hashFor(entry.engine ?? 'elevenlabs', text);
+    const unchanged = entry && entry.hash === hashFor(entry.engine ?? 'elevenlabs', text, entryVoice(entry));
     if (!force && unchanged && existsSync(path.join(ROOT, 'public', file))) {
-      console.log(`skip     ${slug} (unchanged, ${entry.engine ?? 'elevenlabs'})`);
+      console.log(`skip     ${slug} (unchanged, ${entry.engine ?? 'elevenlabs'} ${entryVoice(entry)})`);
       continue;
     }
 
-    console.log(`generate ${slug} with ${engine} (${text.length} chars)`);
+    console.log(`generate ${slug} with ${engine} ${currentVoice(engine)} (${text.length} chars)`);
     const started = Date.now();
     const out = engine === 'kokoro' ? await renderKokoro(pieces) : await renderElevenLabs(chunks, texts);
 
@@ -534,7 +542,7 @@ async function main() {
     // `t` holds each word's start time in milliseconds.
     await writeFile(path.join(ROOT, 'public', timings), JSON.stringify({ words: out.words, t: out.starts }));
     // Saved after each article so a failure keeps prior progress.
-    await saveEntry(slug, { file, timings, hash, engine, durationSec: Math.round(out.seconds) });
+    await saveEntry(slug, { file, timings, hash, engine, voice: currentVoice(engine), durationSec: Math.round(out.seconds) });
     console.log(`         ${Math.round(out.seconds)}s of audio in ${Math.round((Date.now() - started) / 1000)}s`);
     totalChars += text.length;
   }
