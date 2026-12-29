@@ -1,0 +1,459 @@
+---
+// A "play" chip that opens a small arcade in a dialog: pick a game from the
+// list, play it, come back. Each game's code is only downloaded when chosen.
+// Links like /?play=orbit (or ?play=math, ...) open a game directly.
+
+const games = [
+  { slug: 'orbit', cat: 'Reflexes', title: 'Orbit', tag: 'Hop between rings. Dodge red, catch green.', best: 'orbit:best', unit: '',
+    help: 'tap / space to hop · ↑↓ pick a ring · M mute' },
+  { slug: 'sequence', cat: 'Working memory', title: 'Sequence Recall', tag: 'How long a sequence can you hold in your head?', best: 'sequence:best', unit: '',
+    help: 'watch, then repeat · keys 1–9 on small boards · R to replay' },
+  { slug: 'math', cat: 'Speed & estimation', title: 'Quick Math Sprint', tag: 'Sixty seconds, as many right answers as you can get.', best: 'math:best', unit: '',
+    help: 'type the answer · Enter to give up on one · 5 in a row adds 3s' },
+  { slug: 'pattern', cat: 'Pattern recognition', title: 'Pattern Predictor', tag: 'Spot the rule before it spots you.', best: 'pattern:best', unit: '',
+    help: 'pick what comes next · keys 1–4' },
+  { slug: 'lights', cat: 'Spatial logic', title: 'Lights Out', tag: 'Turn every light off in as few moves as possible.', best: 'lights:best', unit: 'level ',
+    help: 'a tile flips itself and its neighbours · arrows move' },
+  { slug: 'hangman', cat: 'Vocabulary', title: 'ML Hangman', tag: 'Guess the ML, AI or DSA term before the figure is complete.', best: 'hangman:best', unit: '',
+    help: 'type letters or tap them · six wrong guesses ends it' },
+];
+---
+
+<button type="button" class="btn-ghost btn-sm og-chip" data-arcade-open aria-haspopup="dialog">
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 4h5.6a3.7 3.7 0 0 1 3.6 4.6l-.7 2.8a1.6 1.6 0 0 1-2.8.6L9.6 10.4H6.4L5.1 12a1.6 1.6 0 0 1-2.8-.6l-.7-2.8A3.7 3.7 0 0 1 5.2 4Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M5.5 6.4v2M4.5 7.4h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><circle cx="10.6" cy="6.9" r=".8" fill="currentColor" /></svg>
+  bored? play a game
+</button>
+
+<dialog class="og-dialog" aria-labelledby="og-title">
+  <div class="og-dialog__head">
+    <button type="button" class="btn-ghost btn-icon" data-arcade-back aria-label="Back to games" hidden>
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2L4 7l5 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <p id="og-title" class="og-dialog__title mono" data-arcade-title>~/play</p>
+    <button type="button" class="gz-switch" role="switch" aria-checked="true" data-arcade-mute>
+      <span class="gz-switch__label">sound</span>
+      <span class="gz-switch__track" aria-hidden="true"><span class="gz-switch__thumb"></span></span>
+    </button>
+    <button type="button" class="btn-ghost btn-icon" data-arcade-close aria-label="Close">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+    </button>
+  </div>
+
+  <nav class="arcade-menu" data-arcade-menu aria-label="Games">
+    {games.map((g, i) => (
+      <button type="button" class="arcade-card" data-game={g.slug}>
+        <span class="arcade-card__num mono">{String(i + 1).padStart(2, '0')}</span>
+        <span class="arcade-card__body">
+          <span class="arcade-card__cat mono">{g.cat}</span>
+          <span class="arcade-card__title">{g.title}</span>
+          <span class="arcade-card__tag">{g.tag}</span>
+        </span>
+        <span class="badge arcade-card__best" data-best={g.best} data-unit={g.unit} hidden></span>
+      </button>
+    ))}
+  </nav>
+
+  <div class="og-root" data-arcade-stage hidden></div>
+  <p class="og-help mono" data-arcade-help hidden></p>
+</dialog>
+
+<script define:vars={{ games }}>
+  window.__arcadeGames = games;
+</script>
+
+<script>
+  import type { Game } from '../scripts/games/common';
+  import { isMuted, setMuted } from '../scripts/games/sound';
+
+  type Meta = { slug: string; title: string; best: string; unit: string; help: string };
+  const games: Meta[] = (window as any).__arcadeGames;
+  const loaders: Record<string, () => Promise<{ mount(root: HTMLElement): Game }>> = {
+    orbit: () => import('../scripts/games/orbit'),
+    sequence: () => import('../scripts/games/sequence'),
+    math: () => import('../scripts/games/math'),
+    pattern: () => import('../scripts/games/pattern'),
+    lights: () => import('../scripts/games/lights'),
+    hangman: () => import('../scripts/games/hangman'),
+  };
+
+  const dialog = document.querySelector<HTMLDialogElement>('.og-dialog')!;
+  const q = <T extends HTMLElement>(s: string) => dialog.querySelector<T>(s)!;
+  const menu = q('[data-arcade-menu]');
+  const stage = q('[data-arcade-stage]');
+  const help = q('[data-arcade-help]');
+  const title = q('[data-arcade-title]');
+  const back = q<HTMLButtonElement>('[data-arcade-back]');
+  const mute = q<HTMLButtonElement>('[data-arcade-mute]');
+
+  let game: Game | null = null;
+  let current = '';
+
+  function syncMute() {
+    mute.setAttribute('aria-checked', String(!isMuted()));
+  }
+  function syncBests() {
+    dialog.querySelectorAll<HTMLElement>('[data-best]').forEach((n) => {
+      let v = 0;
+      try { v = Number(localStorage.getItem(n.dataset.best!) ?? 0) || 0; } catch {}
+      n.textContent = v ? `best ${n.dataset.unit}${v}` : '';
+      n.hidden = !v;
+    });
+  }
+
+  function showMenu() {
+    game?.destroy();
+    game = null;
+    current = '';
+    stage.replaceChildren();
+    stage.hidden = true;
+    help.hidden = true;
+    menu.hidden = false;
+    back.hidden = true;
+    title.textContent = '~/play';
+    syncBests();
+    menu.querySelector<HTMLElement>('.arcade-card')?.focus({ preventScroll: true });
+  }
+
+  async function play(slug: string, opts?: { daily?: boolean }) {
+    const meta = games.find((g) => g.slug === slug);
+    if (!meta) return;
+    game?.destroy();
+    current = slug;
+    menu.hidden = true;
+    stage.hidden = false;
+    back.hidden = false;
+    title.textContent = `~/play/${slug}`;
+    help.textContent = meta.help;
+    help.hidden = false;
+    // A fresh host per game, so listeners never pile up across games.
+    const host = document.createElement('div');
+    host.className = 'arcade-host';
+    host.tabIndex = -1;
+    stage.replaceChildren(host);
+    const mod = await loaders[slug]();
+    if (current !== slug) return; // switched away while loading
+    game = mod.mount(host);
+    if (opts?.daily && 'setMode' in game) (game as any).setMode('daily');
+    game.resume();
+  }
+
+  function open() {
+    if (!dialog.open) dialog.showModal();
+    syncMute();
+    if (game) game.resume();
+    else showMenu();
+  }
+
+  document.querySelector('[data-arcade-open]')?.addEventListener('click', open);
+  menu.addEventListener('click', (e) => {
+    const card = (e.target as HTMLElement).closest<HTMLElement>('[data-game]');
+    if (card) void play(card.dataset.game!);
+  });
+  back.addEventListener('click', showMenu);
+  mute.addEventListener('click', () => setMuted(!isMuted()));
+  window.addEventListener('games:mute', syncMute);
+  q('[data-arcade-close]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => game?.pause());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) game?.pause();
+    else if (dialog.open) game?.resume();
+  });
+
+  // Shared links: /?play=<game> (Orbit also takes &daily=1).
+  const params = new URLSearchParams(location.search);
+  const want = params.get('play');
+  if (want && loaders[want]) {
+    dialog.showModal();
+    syncMute();
+    void play(want, { daily: params.get('daily') === '1' });
+  }
+</script>
+
+
+<style is:global>
+  /* Arcade UI, built on Glaze (https://design.how/systems/glaze):
+     ink and paper, greys as alpha ink, colour only for status, no shadows
+     (depth is drawn inside the shape), glass only on the one action you
+     press next, nothing springs. */
+
+  /* Launcher in the home page status bar: a ghost button */
+  .og-chip { gap: 6px; font-family: var(--font-mono); font-weight: 400; }
+
+  /* Dialog: an overlay on paper that lifts with a ring over the scrim */
+  .og-dialog {
+    margin: auto;
+    width: min(480px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    min-width: 280px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-shell);
+    background: var(--paper);
+    color: var(--text-1);
+    /* It lives inside the mono status bar; reset what it would inherit. */
+    font-family: var(--font-sans);
+    font-size: 14px;
+    letter-spacing: normal;
+    box-shadow: inset 0 0 0 1px var(--line);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .og-dialog[open] { animation: gz-overlay-in var(--dur-overlay) var(--ease-out); }
+  .og-dialog::backdrop { background: var(--scrim); }
+  @keyframes gz-overlay-in { from { opacity: 0; translate: 0 4px; scale: .97; } }
+
+  .og-dialog__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 48px;
+    padding: 8px 8px 8px 14px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line-faint);
+  }
+  .og-dialog__title { flex: 1; margin: 0 0 0 4px; font-size: 12px; color: var(--text-2); }
+  .og-root, .arcade-host { outline: none; }
+  .og-root[hidden], .arcade-menu[hidden], .og-help[hidden], .og-dialog__head [hidden], .arcade-card__best[hidden] { display: none; }
+  .og-help {
+    margin: 0;
+    padding: 10px 18px 14px;
+    font-size: 11px;
+    color: var(--text-3);
+    text-align: center;
+    border-top: 1px solid var(--line-faint);
+  }
+
+  /* Switch: an on/off setting (sound) */
+  .gz-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--control-sm);
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-2);
+    font: 500 12px var(--font-sans);
+    cursor: pointer;
+    transition: background-color var(--dur-state) var(--ease-out), color var(--dur-state) var(--ease-out);
+  }
+  .gz-switch:hover { background: var(--hover); color: var(--text-1); }
+  .gz-switch__track {
+    position: relative;
+    width: 26px;
+    height: 16px;
+    border-radius: var(--radius-pill);
+    background: var(--ink-10);
+    box-shadow: inset 0 0 0 1px var(--line-control);
+    transition: background-color var(--dur-state) var(--ease-out);
+  }
+  .gz-switch__thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--text-2);
+    transition: translate var(--dur-state) var(--ease-out), background-color var(--dur-state) var(--ease-out);
+  }
+  .gz-switch[aria-checked='true'] .gz-switch__track { background: var(--text-1); box-shadow: none; }
+  .gz-switch[aria-checked='true'] .gz-switch__thumb {
+    translate: 10px 0;
+    background: linear-gradient(var(--glaze-sm-top), var(--glaze-sm-mid) 55%, var(--glaze-sm-bottom));
+    box-shadow: inset 0 0 0 .5px var(--text-inverse);
+  }
+
+  /* Segmented control: choosing between two to five views (game modes) */
+  .gz-seg {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: var(--radius-pill);
+    background: var(--ink-06);
+    box-shadow: inset 0 0 0 1px var(--line-faint);
+  }
+  .gz-seg__opt {
+    height: calc(var(--control-sm) - 2px);
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-2);
+    font: 500 12px var(--font-sans);
+    cursor: pointer;
+    transition: background-color var(--dur-state) var(--ease-out), color var(--dur-state) var(--ease-out);
+  }
+  .gz-seg__opt:hover:not(:disabled) { color: var(--text-1); }
+  .gz-seg__opt[aria-pressed='true'] { background: var(--paper); color: var(--text-1); box-shadow: inset 0 0 0 1px var(--line); }
+  .gz-seg__opt:disabled { cursor: default; color: var(--text-disabled); }
+  .gz-seg__opt[aria-pressed='true']:disabled { color: var(--text-2); }
+  .gz-seg__opt:focus-visible { outline-offset: -2px; }
+
+  /* Game list: each game is a card, depth drawn inside the shape */
+  .arcade-menu { display: grid; gap: 6px; padding: 10px; }
+  .arcade-card {
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    align-items: start;
+    gap: 12px;
+    padding: 14px;
+    border: 0;
+    border-radius: var(--radius-panel);
+    background: var(--shell);
+    box-shadow: inset 0 0 0 1px var(--line-faint);
+    color: var(--text-1);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--dur-state) var(--ease-out), scale 120ms var(--ease-out);
+  }
+  .arcade-card:hover { background: var(--flat-hover); }
+  .arcade-card:active { scale: .99; }
+  .arcade-card__num { font: 400 11px var(--font-mono); color: var(--text-3); padding-top: 3px; }
+  .arcade-card__body { display: grid; gap: 3px; min-width: 0; }
+  .arcade-card__cat { font: 400 11px var(--font-mono); color: var(--text-3); }
+  .arcade-card__title { font-size: 15px; font-weight: 500; }
+  .arcade-card__tag { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+  .arcade-card__best { font-variant-numeric: tabular-nums; }
+
+  /* Orbit */
+  .orbit-canvas { display: block; touch-action: manipulation; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .orbit-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px; }
+  .orbit-right { display: flex; gap: 4px; }
+
+  /* Shared game layout */
+  .gm { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 18px 18px; }
+  .gm-stats { display: flex; gap: 16px; width: 100%; font: 400 12px var(--font-mono); color: var(--text-1); font-variant-numeric: tabular-nums; }
+  .gm-stats .gm-dim { margin-left: auto; color: var(--text-3); }
+  .gm-status { min-height: 20px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); text-align: center; }
+  .gm-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .gm-start[hidden], .gm-actions [hidden] { display: none; }
+  .gm .glass { height: var(--control-lg); padding: 0 18px; font-size: 14px; }
+  .og-dialog .btn:disabled { color: var(--text-disabled); background: transparent; cursor: default; scale: none; }
+  .gm-input {
+    width: min(220px, 100%);
+    height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--field);
+    box-shadow: inset 0 0 0 1px var(--line-control);
+    color: var(--text-1);
+    font: 500 20px var(--font-mono);
+    text-align: center;
+  }
+  .gm-input::placeholder { color: var(--text-3); font-weight: 400; font-size: 15px; }
+  .gm-input:focus { outline: none; box-shadow: inset 0 0 0 1px var(--line-focus); }
+  .gm-input:disabled { opacity: .5; }
+  /* Wrong answers: a short shake (a nudge, not a spring) */
+  .gm-shake { animation: gm-shake .3s var(--ease-out); }
+  @keyframes gm-shake { 25% { translate: -4px 0; } 75% { translate: 4px 0; } }
+  /* Right answers: the number settles in */
+  .gm-pop { animation: gm-pop .2s var(--ease-out); }
+  @keyframes gm-pop { from { opacity: .4; translate: 0 2px; } }
+
+  /* Flat controls inside games (pads, tiles, keys, choices): alpha ink on paper;
+     "lit" uses the small glaze fill, the same one Glaze uses for thumbs. */
+  .seq-pad, .lo-tile, .hm-key, .pat-choice {
+    border: 0;
+    background: var(--ink-03);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text-1);
+    cursor: pointer;
+    transition: background-color var(--dur-state) var(--ease-out), box-shadow var(--dur-state) var(--ease-out), scale 120ms var(--ease-out);
+  }
+  .seq-pad:not(:disabled):hover, .lo-tile:not(:disabled):hover, .hm-key:not(:disabled):hover, .pat-choice:not(:disabled):hover { background: var(--hover); }
+  .seq-pad:not(:disabled):active, .lo-tile:not(:disabled):active, .hm-key:not(:disabled):active, .pat-choice:not(:disabled):active { scale: .97; }
+  .seq-pad:disabled, .lo-tile:disabled, .hm-key:disabled { cursor: default; }
+  .is-lit, .lo-tile.is-on {
+    background: linear-gradient(var(--glaze-sm-top), var(--glaze-sm-mid) 55%, var(--glaze-sm-bottom)) !important;
+    box-shadow: inset 0 1px 0 var(--glaze-sm-highlight), inset 0 0 0 1px var(--glaze-sm-rim) !important;
+  }
+
+  /* Sequence Recall */
+  .seq-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 6px; max-width: 100%; }
+  .seq-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-10); transition: background-color 120ms var(--ease-out); }
+  .seq-dot.is-on { background: var(--text-1); }
+  .seq-dot.is-wrong { background: var(--fail); }
+  .seq-board { position: relative; width: min(300px, 100%); }
+  .seq-grid { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 8px; }
+  .seq-grow { animation: gz-fade .2s var(--ease-out); }
+  @keyframes gz-fade { from { opacity: 0; } }
+  .seq-pad { aspect-ratio: 1; border-radius: var(--radius-panel); }
+  .seq-pad.is-lit { scale: .97; }
+  /* Status colours: the step you missed is shown green (the right answer), your slip in red */
+  .seq-pad.is-answer { background: var(--ok-tint); box-shadow: inset 0 0 0 2px var(--ok); }
+  .seq-pad.is-wrong { background: var(--fail-tint); box-shadow: inset 0 0 0 2px var(--fail); }
+  .seq-overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    font: 500 56px var(--font-sans);
+    color: var(--text-1);
+  }
+  .seq-count { animation: seq-count .55s var(--ease-out) both; }
+  @keyframes seq-count { from { opacity: 0; } 30% { opacity: 1; } 80% { opacity: 1; } to { opacity: 0; } }
+
+  /* Quick Math Sprint */
+  .gm-timebar { width: 100%; height: 4px; border-radius: 2px; background: var(--ink-10); overflow: hidden; }
+  .gm-timebar__fill { height: 100%; background: var(--text-1); transform-origin: left; transition: transform 100ms linear; }
+  .gm-timebar.is-low .gm-timebar__fill { background: var(--fail); }
+  .math-problem { margin: 8px 0 0; font-size: 40px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+  /* Pattern Predictor */
+  .pat-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 48px; }
+  .pat-term {
+    min-width: 46px;
+    padding: 10px 8px;
+    border-radius: var(--radius-overlay);
+    background: var(--shell);
+    box-shadow: inset 0 0 0 1px var(--line-faint);
+    font: 500 16px var(--font-mono);
+    text-align: center;
+  }
+  .pat-term--q { color: var(--text-3); box-shadow: inset 0 0 0 1px var(--line-control); }
+  .pat-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: min(300px, 100%); }
+  .pat-choice { height: 48px; border-radius: var(--radius-overlay); font: 500 18px var(--font-mono); }
+  .pat-choice.is-right { background: var(--ok-tint); box-shadow: inset 0 0 0 1px var(--ok); color: var(--ok-text); }
+  .pat-choice.is-wrong { background: var(--fail-tint); box-shadow: inset 0 0 0 1px var(--fail); color: var(--fail-text); }
+
+  /* Lights Out */
+  .lo-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: min(300px, 100%); }
+  .lo-tile { aspect-ratio: 1; border-radius: var(--radius-overlay); }
+
+  /* ML Hangman */
+  .hm-figure { width: 130px; height: auto; }
+  .hm-figure line, .hm-figure circle { stroke: var(--text-1); stroke-width: 3; stroke-linecap: round; fill: none; }
+  .hm-figure .hm-gallows { stroke: var(--ink-32); }
+  .hm-part { opacity: 0; transition: opacity var(--dur-state) var(--ease-out); }
+  .hm-part.is-on { opacity: 1; stroke: var(--fail); }
+  .hm-word { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; }
+  .hm-group { display: flex; gap: 4px; }
+  .hm-letter {
+    width: 20px;
+    height: 28px;
+    border-bottom: 2px solid var(--line-strong);
+    font: 500 18px var(--font-mono);
+    text-align: center;
+    line-height: 28px;
+  }
+  .hm-letter.is-missed { color: var(--fail-text); }
+  .hm-hint { margin: 0; font-size: 13px; color: var(--text-2); text-align: center; }
+  .hm-keys { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; width: 100%; }
+  .hm-key { height: 34px; border-radius: var(--radius-tag); font: 500 13px var(--font-mono); }
+  .hm-key:disabled { opacity: .35; }
+  .hm-key.is-hit { opacity: 1; background: var(--ok-tint); box-shadow: inset 0 0 0 1px var(--ok); color: var(--ok-text); }
+  .hm-key.is-miss { opacity: .3; text-decoration: line-through; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .og-dialog[open], .gm-shake, .gm-pop, .seq-grow, .seq-count { animation: none; }
+    .seq-pad, .lo-tile, .hm-key, .pat-choice, .arcade-card { transition: none; scale: none !important; }
+  }
+</style>

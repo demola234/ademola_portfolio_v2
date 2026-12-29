@@ -5,6 +5,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Nav from '../components/layout/Nav.astro';
 import Footer from '../components/layout/Footer.astro';
 import AsciiPortrait from '../components/AsciiPortrait.tsx';
+import Arcade from '../components/Arcade.astro';
 
 const allProjects = (await getCollection('projects'))
   .sort((a, b) => (a.data.order ?? 99) - (b.data.order ?? 99));
@@ -62,6 +63,7 @@ const youtube = [
   <!-- Status bar -->
   <div class="status-bar mono">
     <span>demola.dev</span>
+    <Arcade />
   </div>
 
   <Nav />
