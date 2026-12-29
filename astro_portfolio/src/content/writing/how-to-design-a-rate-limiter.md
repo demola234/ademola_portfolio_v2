@@ -1,5 +1,5 @@
 ---
-title: "How to Design a Rate Limiter"
+title: "System Design: How to Design a Rate Limiter"
 excerpt: "A rate limiter is a distributed counting problem disguised as an algorithm problem. Requirements, scale estimates, fixed window vs sliding window vs token bucket, an atomic Redis Lua script, sharding hot clients, and deciding when to fail open or closed."
 date: "2026-12-28"
 readMins: 10
