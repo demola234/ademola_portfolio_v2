@@ -1,4 +1,5 @@
 ---
+import Newsletter from '../../components/Newsletter.astro';
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Nav from '../../components/layout/Nav.astro';
@@ -163,6 +164,8 @@ const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
       </a>
     </div>
   </div>
+
+  <Newsletter class="art-newsletter" />
 
   <!-- comments -->
   <div class="comments-wrap">
@@ -469,6 +472,8 @@ const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
     flex-direction: column;
     gap: 2px;
   }
+
+  :global(.art-newsletter) { margin-top: 16px; }
 
   /* Comments */
   .comments-wrap {

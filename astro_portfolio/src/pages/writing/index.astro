@@ -1,4 +1,5 @@
 ---
+import Newsletter from '../../components/Newsletter.astro';
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Nav from '../../components/layout/Nav.astro';
@@ -55,6 +56,8 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))].sort();
         </a>
       ))}
     </div>
+
+    <Newsletter class="write-newsletter" />
   </div>
 
   <Footer />
@@ -126,6 +129,8 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))].sort();
   }
 
   /* Glaze Item rows */
+  :global(.write-newsletter) { margin-top: 48px; }
+
   .post-list {
     border-top: 1px solid var(--line-faint);
   }
