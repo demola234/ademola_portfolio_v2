@@ -1,0 +1,204 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="index, follow"><meta name="author" content="Ademola Kolawole"><meta name="description" content="A rate limiter is a distributed counting problem disguised as an algorithm problem. Requirements, scale estimates, fixed window vs sliding window vs token bucket, an atomic Redis Lua script, sharding hot clients, and deciding when to fail open or closed."><meta name="keywords" content="Ademola Kolawole, Product Engineer, Platform Engineer, Software Engineer, Mobile Developer, Flutter, iOS, Android, Go, Portfolio"><!-- Open Graph --><meta property="og:title" content="How to Design a Rate Limiter — Ademola Kolawole"><meta property="og:description" content="A rate limiter is a distributed counting problem disguised as an algorithm problem. Requirements, scale estimates, fixed window vs sliding window vs token bucket, an atomic Redis Lua script, sharding hot clients, and deciding when to fail open or closed."><meta property="og:url" content="https://demola.dev/writing/how-to-design-a-rate-limiter/"><meta property="og:type" content="article"><meta property="og:image" content="https://demola.dev/writing/rate-limiter/cover-design-board.png"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="Ademola Kolawole"><!-- Twitter --><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="How to Design a Rate Limiter — Ademola Kolawole"><meta name="twitter:description" content="A rate limiter is a distributed counting problem disguised as an algorithm problem. Requirements, scale estimates, fixed window vs sliding window vs token bucket, an atomic Redis Lua script, sharding hot clients, and deciding when to fail open or closed."><meta name="twitter:image" content="https://demola.dev/writing/rate-limiter/cover-design-board.png"><meta name="twitter:creator" content="@demola234"><meta name="theme-color" content="#0c0c0c"><link rel="canonical" href="https://demola.dev/writing/how-to-design-a-rate-limiter/"><!-- Favicon --><link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png"><link rel="icon" href="/favicon/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png"><!-- Structured data --><script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Ademola Kolawole",
+        "url": "https://demola.dev",
+        "jobTitle": "Product Engineer",
+        "knowsAbout": ["Flutter", "iOS", "Android", "Go", "Mobile Development"],
+        "sameAs": [
+          "https://github.com/demola234",
+          "https://twitter.com/demola234",
+          "https://linkedin.com/in/ademola-kolawole"
+        ]
+      }
+    </script><meta name="generator" content="Astro v5.16.11"><title>How to Design a Rate Limiter — Ademola Kolawole</title><link rel="stylesheet" href="/_astro/experience.BwkSozYU.css">
+<link rel="stylesheet" href="/_astro/_slug_.BSX4VD0X.css"></head> <body> <div class="site-wrapper">   <div class="art-statusbar" data-astro-cid-jxnjfbl4> <a href="/writing" class="art-back mono" data-astro-cid-jxnjfbl4>← demola.dev / writing</a> <span class="art-read mono" data-astro-cid-jxnjfbl4>10 min read</span> </div>  <div class="share-bar" data-astro-cid-jxnjfbl4> <div class="listen" data-duration="602" data-timings="/audio/how-to-design-a-rate-limiter.json" data-astro-cid-jxnjfbl4> <button type="button" class="listen-btn glass" aria-label="Listen to this article, 10 minutes" data-astro-cid-jxnjfbl4> <svg class="listen-icon" data-icon="play" viewBox="0 0 16 16" aria-hidden="true" data-astro-cid-jxnjfbl4><path d="M5 3.2v9.6a.6.6 0 0 0 .92.5l7.4-4.8a.6.6 0 0 0 0-1L5.92 2.7A.6.6 0 0 0 5 3.2Z" data-astro-cid-jxnjfbl4></path></svg> <svg class="listen-icon" data-icon="pause" viewBox="0 0 16 16" aria-hidden="true" hidden data-astro-cid-jxnjfbl4><rect x="4" y="3" width="2.75" height="10" rx=".8" data-astro-cid-jxnjfbl4></rect><rect x="9.25" y="3" width="2.75" height="10" rx=".8" data-astro-cid-jxnjfbl4></rect></svg> <span class="listen-label" data-astro-cid-jxnjfbl4>Listen · 10 min</span> </button> <div class="listen-controls" hidden data-astro-cid-jxnjfbl4> <input type="range" class="listen-seek" min="0" max="602" step="1" value="0" aria-label="Seek" data-astro-cid-jxnjfbl4> <span class="listen-time" data-astro-cid-jxnjfbl4>0:00 / 10:02</span> <div class="listen-speed" role="radiogroup" aria-label="Playback speed" data-astro-cid-jxnjfbl4> <span class="seg-thumb" aria-hidden="true" data-astro-cid-jxnjfbl4></span> <label class="seg" data-astro-cid-jxnjfbl4> <input type="radio" name="listen-speed" value="0.75" data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>0.75×</span> </label><label class="seg" data-astro-cid-jxnjfbl4> <input type="radio" name="listen-speed" value="1" checked data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>1×</span> </label><label class="seg" data-astro-cid-jxnjfbl4> <input type="radio" name="listen-speed" value="1.25" data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>1.25×</span> </label><label class="seg" data-astro-cid-jxnjfbl4> <input type="radio" name="listen-speed" value="1.5" data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>1.5×</span> </label><label class="seg" data-astro-cid-jxnjfbl4> <input type="radio" name="listen-speed" value="2" data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>2×</span> </label> </div> </div> <audio src="/audio/how-to-design-a-rate-limiter.mp3" preload="none" data-astro-cid-jxnjfbl4></audio> </div>  <span class="share-divider" aria-hidden="true" data-astro-cid-jxnjfbl4></span> <span class="share-label" data-astro-cid-jxnjfbl4>Share</span> <a href="https://twitter.com/intent/tweet?text=How%20to%20Design%20a%20Rate%20Limiter&url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fhow-to-design-a-rate-limiter" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on X" data-astro-cid-jxnjfbl4>X</a> <a href="https://linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fdemola.dev%2Fwriting%2Fhow-to-design-a-rate-limiter" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on LinkedIn" data-astro-cid-jxnjfbl4>in</a> <a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fdemola.dev%2Fwriting%2Fhow-to-design-a-rate-limiter" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon share-icon" aria-label="Share on Facebook" data-astro-cid-jxnjfbl4>f</a> <button onclick="navigator.clipboard.writeText(window.location.href)" class="btn-ghost btn-icon share-icon" aria-label="Copy link" data-astro-cid-jxnjfbl4>⧉</button> </div>  <header class="art-header" data-astro-cid-jxnjfbl4> <div class="art-tags" data-astro-cid-jxnjfbl4> <span class="badge" data-astro-cid-jxnjfbl4>system-design</span><span class="badge" data-astro-cid-jxnjfbl4>rate-limiting</span><span class="badge" data-astro-cid-jxnjfbl4>redis</span><span class="badge" data-astro-cid-jxnjfbl4>backend</span> </div> <h1 class="art-title" data-astro-cid-jxnjfbl4>How to Design a Rate Limiter</h1> <div class="art-meta mono" data-astro-cid-jxnjfbl4> <span data-astro-cid-jxnjfbl4>A rate limiter is a distributed counting problem disguised as an algorithm problem. Requirements, scale estimates, fixed window vs sliding window vs token bucket, an atomic Redis Lua script, sharding hot clients, and deciding when to fail open or closed.</span> <span data-astro-cid-jxnjfbl4>·</span> <span data-astro-cid-jxnjfbl4>Mon, Dec 28, 2026</span> </div> <!-- byline --> <div class="art-byline" data-astro-cid-jxnjfbl4> <div class="byline-avatar" data-astro-cid-jxnjfbl4> <img src="/memoji.png" alt="Ademola" style="width:100%;transform:scale(1.4) translateY(4px)" data-astro-cid-jxnjfbl4> </div> <div style="flex:1" data-astro-cid-jxnjfbl4> <div class="byline-name" data-astro-cid-jxnjfbl4>Ademola Kolawole</div> <div class="byline-role" data-astro-cid-jxnjfbl4>Product Engineer · Mobile &amp; Platform</div> </div> </div> </header>  <div class="art-cover" data-astro-cid-jxnjfbl4> <img src="/writing/rate-limiter/cover-design-board.png" alt="How to Design a Rate Limiter" loading="lazy" decoding="async" data-astro-cid-jxnjfbl4> </div> <div class="art-layout" data-astro-cid-jxnjfbl4> <article class="art-body prose" data-astro-cid-jxnjfbl4> <p><img src="/writing/rate-limiter/cover-design-board.png" alt="Cover: a hand-drawn system design board for a rate limiter, with notes, architecture boxes and a token bucket chart" loading="lazy" decoding="async" width="3238" height="2375"></p>
+<p>A rate limiter is a distributed counting problem disguised as an algorithm problem.</p>
+<p>The job sounds simple: let each client make a certain number of requests, and reject the rest quickly. On a single server, it is simple. You keep a counter in memory and check it on every request.</p>
+<p>Now put 100 servers behind a load balancer. If each one counts on its own, a client with a limit of 100 requests per minute could get up to 10,000 through. The hard part is keeping one accurate, fast count that every server agrees on.</p>
+<p>This article designs that system step by step, from the first questions to what happens when it fails.</p>
+<h2 id="start-with-the-right-questions">Start with the right questions</h2>
+<p>Four questions shape the whole design.</p>
+<p><strong>What are we limiting: a user, an API key or an IP address?</strong> IP limits break down when many people share one address, as they do behind an office network. API keys or user IDs are better for signed-in traffic. Login and registration happen before you know who the user is, so those need limits by IP address and username.</p>
+<p><strong>Is the limit global or per endpoint?</strong> A cheap read and an expensive write shouldn’t share a counter. Per-endpoint limits mean the endpoint has to be part of the key.</p>
+<p><strong>How exact must the count be?</strong> A perfect count needs coordination on every request, which adds latency. Accepting a small error opens up cheaper options.</p>
+<p><strong>What happens to a rejected request?</strong> Returning an error is quick and simple. Queuing the request for later is a different and much larger system.</p>
+<p>For this design, the answers become these requirements:</p>
+<ul>
+<li>Each client gets a steady rate, such as 100 requests per minute, with small bursts allowed.</li>
+<li>Limits can differ by endpoint and by customer tier.</li>
+<li>Rejected requests get a <code>429 Too Many Requests</code> response straight away.</li>
+<li>The limit holds across every server, not just one.</li>
+<li>The check adds only a few milliseconds, because it runs on every request.</li>
+</ul>
+<h2 id="estimate-the-scale">Estimate the scale</h2>
+<p>Rough numbers tell you whether one machine is enough. Assume 5 million active clients, each making 10 requests per minute on average, across 10 limited endpoints.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>What</th><th>Calculation</th><th>Result</th></tr></thead><tbody><tr><td>Average traffic</td><td>5M clients × 10 requests ÷ 60 seconds</td><td>about 833,000 requests/sec</td></tr><tr><td>Peak traffic</td><td>2 × average</td><td>about 1.7M requests/sec</td></tr><tr><td>Counter storage</td><td>5M clients × 10 endpoints × 100 bytes</td><td>about 5 GB</td></tr><tr><td>Redis instances at peak</td><td>1.7M checks ÷ 100,000 per instance</td><td>at least 17, so plan for about 25</td></tr></tbody></table>
+<p>Every request needs one check, so the limiter carries the same load as the whole API.</p>
+<p>Storage is the easy part, since 5 GB fits comfortably in memory. <strong>Throughput is what forces you to spread the counters across many instances.</strong></p>
+<p>The 2× peak and the 100,000 checks per second are planning assumptions. Benchmark your own scripts and hardware before you rely on them.</p>
+<h2 id="choose-an-algorithm">Choose an algorithm</h2>
+<p>Four algorithms come up most often. They differ in what they store and how they treat bursts.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Algorithm</th><th>What it stores</th><th>Strength</th><th>Weakness</th></tr></thead><tbody><tr><td>Fixed window</td><td>One count per window</td><td>Simplest to build</td><td>Allows up to 2× the limit around a window boundary</td></tr><tr><td>Sliding window log</td><td>A timestamp per request</td><td>Exact</td><td>Memory grows with the limit</td></tr><tr><td>Sliding window counter</td><td>Counts for the current and previous windows</td><td>Close to exact, and cheap</td><td>Assumes requests were spread evenly</td></tr><tr><td>Token bucket</td><td>Token count and last refill time</td><td>Allows controlled bursts</td><td>Two settings to tune</td></tr></tbody></table>
+<p>The fixed window problem is easiest to see with an example. With a limit of 100 per minute, a client can send 100 requests at 12:00:59 and another 100 at 12:01:00. That’s 200 requests in about a second, and no rule was broken.</p>
+<p><img src="/writing/rate-limiter/fixed-window-boundary.gif" alt="Animation: 100 requests arrive just before 12:01:00 and 100 more just after it, so 200 get through in one second without breaking either window&#x27;s limit" loading="lazy" decoding="async" width="1344" height="784"></p>
+<p><strong>This design uses a token bucket.</strong> Picture a bucket that holds up to 20 tokens and refills at 100 tokens per minute. Each request takes one token. If the bucket is empty, the request is rejected.</p>
+<p><img src="/writing/rate-limiter/token-bucket.gif" alt="Animation: a burst drains a 20-token bucket and some requests are rejected, tokens refill at a steady rate while the client is quiet, and the next burst is allowed" loading="lazy" decoding="async" width="1344" height="848"></p>
+<p>The two settings do different jobs:</p>
+<ul>
+<li><strong>Refill rate</strong> sets the long-term average.</li>
+<li><strong>Bucket size</strong> sets the largest burst.</li>
+</ul>
+<p>That suits real traffic, where an app might fire several requests as a page loads and then go quiet. The cost is that the limit isn’t a strict cap per minute. A client that starts with a full bucket can make up to 120 requests in its first minute: 20 saved plus 100 refilled. If you need a strict cap, use a sliding window instead.</p>
+<h2 id="put-the-limiter-at-the-gateway">Put the limiter at the gateway</h2>
+<p>The check belongs at the API gateway, before a request reaches any business logic.</p>
+<p><img src="/writing/rate-limiter/gateway-architecture.png" alt="Architecture diagram: the API gateway sits between clients and app servers, checks a token in the Redis cluster, and caches limits from the policy database" loading="lazy" decoding="async" width="1344" height="816"></p>
+<p>Each request follows the same path:</p>
+<ol>
+<li>The gateway identifies the client and builds a key from the client and endpoint.</li>
+<li>It finds the matching policy in its local cache, which is refreshed from the policy database.</li>
+<li>It asks Redis to take one token, in a single call.</li>
+<li>If there was a token, the request goes to an app server. If not, the client gets a <code>429</code> with a <code>Retry-After</code> header saying how many seconds to wait.</li>
+</ol>
+<p>Here is that path as I sketched it while working through the design:</p>
+<p><img src="/writing/rate-limiter/request-flow-sketch.png" alt="Hand-drawn request flow: request arrives at gateway, compute counter key, atomic check in Redis with Lua, then either token available and on to the app server, or no token and a 429 with Retry-After" loading="lazy" decoding="async" width="1296" height="412"></p>
+<p>Because the counters live in Redis and not on any one server, it doesn’t matter which gateway handles the request.</p>
+<p>There are two other places you could put the check. Limits in a client SDK are a courtesy, because nobody is forced to use your SDK. Limits inside each service allow finer control, but teams end up building the same thing in different ways. A good compromise is broad limits at the gateway, plus extra limits in the few services with very expensive operations.</p>
+<blockquote>
+<p>⚠️ When you limit by IP address, don’t trust an address the client sends you. Use <code>X-Forwarded-For</code> only when your own proxy set it. Otherwise an attacker can invent a new address for every request.</p>
+</blockquote>
+<h2 id="store-the-bucket-and-check-it-atomically">Store the bucket and check it atomically</h2>
+<p>Each bucket is one small Redis record:</p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>key:   client_123:endpoint_orders</span></span>
+<span class="line"><span>value: { tokens, last_refill_ts }</span></span>
+<span class="line"><span>ttl:   slightly longer than a full refill</span></span></code></pre>
+<p>The expiry clears out idle clients. It’s safe because a bucket left alone that long would be full again anyway.</p>
+<p>Policies live in a regular database, since they change rarely and must not be lost. Each one holds <code>client_id</code> or <code>tier</code>, <code>endpoint_key</code>, <code>bucket_size</code> and <code>refill_rate</code>.</p>
+<h3 id="the-race-condition">The race condition</h3>
+<p>Suppose a bucket has one token left, and two gateways handle requests from the same client at the same moment:</p>
+<ol>
+<li>Gateway A reads 1 token.</li>
+<li>Gateway B reads 1 token.</li>
+<li>Both allow their request, and both write back 0.</li>
+</ol>
+<p>Two requests got through on one token. Under heavy traffic this happens constantly, and the limit stops meaning much.</p>
+<p>The fix is to make the read, the decision and the write a single step that nothing can interrupt. A fixed window can do this with Redis’s <code>INCR</code> command, which adds one and returns the new count. A token bucket also has to work out the refill, so it needs a short Lua script, which Redis runs from start to finish without interleaving other commands:</p>
+<p><img src="/writing/rate-limiter/race-condition.gif" alt="Animation: with separate reads and writes, two gateways both allow a request on one token. With one atomic step, the second request gets a 429" loading="lazy" decoding="async" width="1344" height="768"></p>
+<pre class="astro-code glaze-ink" style="background-color:#161616;color:#e9e9e8; overflow-x: auto;" tabindex="0" data-language="lua"><code><span class="line"><span style="color:#7F7F7E;font-style:italic">-- KEYS[1] = bucket key</span></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">-- ARGV[1] = bucket_size, ARGV[2] = refill_rate (tokens per second)</span></span>
+<span class="line"><span style="color:#FFFFFF">local</span><span style="color:#E9E9E8"> size </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> tonumber</span><span style="color:#E9E9E8">(ARGV[</span><span style="color:#D2D2D1">1</span><span style="color:#E9E9E8">])</span></span>
+<span class="line"><span style="color:#FFFFFF">local</span><span style="color:#E9E9E8"> rate </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> tonumber</span><span style="color:#E9E9E8">(ARGV[</span><span style="color:#D2D2D1">2</span><span style="color:#E9E9E8">])</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">local</span><span style="color:#E9E9E8"> t </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> redis.</span><span style="color:#FFFFFF">call</span><span style="color:#E9E9E8">(</span><span style="color:#9A9A99">'</span><span style="color:#B3B3B2">TIME</span><span style="color:#9A9A99">'</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"><span style="color:#FFFFFF">local</span><span style="color:#E9E9E8"> now </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> tonumber</span><span style="color:#E9E9E8">(t[</span><span style="color:#D2D2D1">1</span><span style="color:#E9E9E8">]) </span><span style="color:#9A9A99">+</span><span style="color:#FFFFFF"> tonumber</span><span style="color:#E9E9E8">(t[</span><span style="color:#D2D2D1">2</span><span style="color:#E9E9E8">]) </span><span style="color:#9A9A99">/</span><span style="color:#D2D2D1"> 1000000</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">local</span><span style="color:#E9E9E8"> bucket </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> redis.</span><span style="color:#FFFFFF">call</span><span style="color:#E9E9E8">(</span><span style="color:#9A9A99">'</span><span style="color:#B3B3B2">HMGET</span><span style="color:#9A9A99">'</span><span style="color:#E9E9E8">, KEYS[</span><span style="color:#D2D2D1">1</span><span style="color:#E9E9E8">], </span><span style="color:#9A9A99">'</span><span style="color:#B3B3B2">tokens</span><span style="color:#9A9A99">'</span><span style="color:#E9E9E8">, </span><span style="color:#9A9A99">'</span><span style="color:#B3B3B2">last_refill_ts</span><span style="color:#9A9A99">'</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"><span style="color:#FFFFFF">local</span><span style="color:#E9E9E8"> tokens </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> tonumber</span><span style="color:#E9E9E8">(bucket[</span><span style="color:#D2D2D1">1</span><span style="color:#E9E9E8">]) </span><span style="color:#9A9A99">or</span><span style="color:#E9E9E8"> size</span></span>
+<span class="line"><span style="color:#FFFFFF">local</span><span style="color:#E9E9E8"> last </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> tonumber</span><span style="color:#E9E9E8">(bucket[</span><span style="color:#D2D2D1">2</span><span style="color:#E9E9E8">]) </span><span style="color:#9A9A99">or</span><span style="color:#E9E9E8"> now</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#7F7F7E;font-style:italic">-- Add the tokens earned since the last request, up to the bucket size</span></span>
+<span class="line"><span style="color:#E9E9E8">tokens </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> math.min</span><span style="color:#E9E9E8">(size, tokens </span><span style="color:#9A9A99">+</span><span style="color:#FFFFFF"> math.max</span><span style="color:#E9E9E8">(</span><span style="color:#D2D2D1">0</span><span style="color:#E9E9E8">, now </span><span style="color:#9A9A99">-</span><span style="color:#E9E9E8"> last) </span><span style="color:#9A9A99">*</span><span style="color:#E9E9E8"> rate)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">local</span><span style="color:#E9E9E8"> allowed, retry_after </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 0</span><span style="color:#E9E9E8">, </span><span style="color:#D2D2D1">0</span></span>
+<span class="line"><span style="color:#FFFFFF">if</span><span style="color:#E9E9E8"> tokens </span><span style="color:#9A9A99">>=</span><span style="color:#D2D2D1"> 1</span><span style="color:#FFFFFF"> then</span></span>
+<span class="line"><span style="color:#E9E9E8">  tokens </span><span style="color:#9A9A99">=</span><span style="color:#E9E9E8"> tokens </span><span style="color:#9A9A99">-</span><span style="color:#D2D2D1"> 1</span></span>
+<span class="line"><span style="color:#E9E9E8">  allowed </span><span style="color:#9A9A99">=</span><span style="color:#D2D2D1"> 1</span></span>
+<span class="line"><span style="color:#FFFFFF">else</span></span>
+<span class="line"><span style="color:#E9E9E8">  retry_after </span><span style="color:#9A9A99">=</span><span style="color:#FFFFFF"> math.ceil</span><span style="color:#E9E9E8">((</span><span style="color:#D2D2D1">1</span><span style="color:#9A9A99"> -</span><span style="color:#E9E9E8"> tokens) </span><span style="color:#9A9A99">/</span><span style="color:#E9E9E8"> rate)</span></span>
+<span class="line"><span style="color:#FFFFFF">end</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E9E9E8">redis.</span><span style="color:#FFFFFF">call</span><span style="color:#E9E9E8">(</span><span style="color:#9A9A99">'</span><span style="color:#B3B3B2">HSET</span><span style="color:#9A9A99">'</span><span style="color:#E9E9E8">, KEYS[</span><span style="color:#D2D2D1">1</span><span style="color:#E9E9E8">], </span><span style="color:#9A9A99">'</span><span style="color:#B3B3B2">tokens</span><span style="color:#9A9A99">'</span><span style="color:#E9E9E8">, tokens, </span><span style="color:#9A9A99">'</span><span style="color:#B3B3B2">last_refill_ts</span><span style="color:#9A9A99">'</span><span style="color:#E9E9E8">, now)</span></span>
+<span class="line"><span style="color:#E9E9E8">redis.</span><span style="color:#FFFFFF">call</span><span style="color:#E9E9E8">(</span><span style="color:#9A9A99">'</span><span style="color:#B3B3B2">EXPIRE</span><span style="color:#9A9A99">'</span><span style="color:#E9E9E8">, KEYS[</span><span style="color:#D2D2D1">1</span><span style="color:#E9E9E8">], </span><span style="color:#FFFFFF">math.ceil</span><span style="color:#E9E9E8">(size </span><span style="color:#9A9A99">/</span><span style="color:#E9E9E8"> rate) </span><span style="color:#9A9A99">+</span><span style="color:#D2D2D1"> 60</span><span style="color:#E9E9E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FFFFFF">return</span><span style="color:#E9E9E8"> { allowed, </span><span style="color:#FFFFFF">math.floor</span><span style="color:#E9E9E8">(tokens), retry_after }</span></span></code></pre>
+<p>Nothing runs in the background to refill buckets. The script works out what each bucket has earned when the next request arrives. It also uses Redis’s clock, so gateways with slightly different clocks can’t disagree about the time.</p>
+<p>The script needs Redis 5 or later, because it reads the time before it writes.</p>
+<h2 id="scale-it-and-plan-for-failure">Scale it and plan for failure</h2>
+<p><strong>Spread the counters.</strong> Redis Cluster assigns each key to an instance by hashing it. Every bucket lives in one place, so its count stays correct, and the total load is shared.</p>
+<p><strong>Watch for hot clients.</strong> Sharding doesn’t help when one client sends a huge share of the traffic, because its bucket still sits on a single instance. For those clients, let each gateway take tokens in batches, such as 50 at a time, and spend them locally. You lose a little accuracy and make far fewer calls to Redis.</p>
+<p><strong>Keep the check fast.</strong> If a request has a total budget of 100 ms, the check should use no more than 2 to 5 ms. Keep Redis close to the gateways and set a short timeout, so a slow limiter can’t slow down the whole API.</p>
+<h3 id="when-redis-is-unavailable">When Redis is unavailable</h3>
+<p>The limiter now sits in front of every request, so decide in advance what happens when it can’t answer. There are two basic choices:</p>
+<ul>
+<li><strong>Fail open:</strong> allow the request. The API stays up, but it’s unprotected.</li>
+<li><strong>Fail closed:</strong> reject the request. The API is protected, but a limiter problem becomes a full outage.</li>
+</ul>
+<p>The right choice depends on the endpoint. For something like <code>/orders</code>, fail open. Turning away every customer is worse than a short period without limits. Have each gateway apply a rough in-memory limit in the meantime, so there’s still some protection.</p>
+<p>For <code>/login</code>, fail closed or fall back to a very strict local limit. Here the limiter is a security control that slows down password guessing, and an attacker would benefit from the gap.</p>
+<h2 id="what-to-remember">What to remember</h2>
+<ul>
+<li>Share the count, or every server will enforce its own limit.</li>
+<li>Do the arithmetic early. It tells you whether you need one Redis instance or 25.</li>
+<li>Pick the algorithm by how you want to treat bursts.</li>
+<li>Make the check and the update one atomic step.</li>
+<li>Decide how each endpoint behaves when the limiter is down, before it happens.</li>
+</ul>
+<p>To take the design further, try this: your gateways run in three regions, and a client has one global limit of 100 requests per minute. Where should the counter live, and what do you give up with each answer?</p> </article> <aside class="art-toc" aria-label="Table of contents" data-astro-cid-jxnjfbl4> <div class="toc-head section-label" data-astro-cid-jxnjfbl4>Table of contents</div> <nav class="toc-nav" data-astro-cid-jxnjfbl4> <a href="#start-with-the-right-questions" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Start with the right questions </a><a href="#estimate-the-scale" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Estimate the scale </a><a href="#choose-an-algorithm" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Choose an algorithm </a><a href="#put-the-limiter-at-the-gateway" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Put the limiter at the gateway </a><a href="#store-the-bucket-and-check-it-atomically" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Store the bucket and check it atomically </a><a href="#the-race-condition" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> The race condition </a><a href="#scale-it-and-plan-for-failure" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> Scale it and plan for failure </a><a href="#when-redis-is-unavailable" class="tocitem toc-depth-3" data-depth="3" data-astro-cid-jxnjfbl4> When Redis is unavailable </a><a href="#what-to-remember" class="tocitem toc-depth-2" data-depth="2" data-astro-cid-jxnjfbl4> What to remember </a> </nav> </aside> </div>  <div class="reply-cta card" data-astro-cid-jxnjfbl4> <div class="reply-cta__inner" data-astro-cid-jxnjfbl4> <div data-astro-cid-jxnjfbl4> <p class="reply-cta__label" data-astro-cid-jxnjfbl4>Thoughts on this?</p> <p class="reply-cta__sub" data-astro-cid-jxnjfbl4>Hit reply — I read every email.</p> </div> <a href="mailto:hello@demola.dev?subject=Re: How%20to%20Design%20a%20Rate%20Limiter&#38;body=Hi Ademola,%0A%0A" class="glass reply-btn" data-astro-cid-jxnjfbl4>
+hello@demola.dev
+</a> </div> </div>  <div class="comments-wrap" data-astro-cid-jxnjfbl4> <style>astro-island,astro-slot,astro-static-slot{display:contents}</style><script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).only=e;window.dispatchEvent(new Event("astro:only"));})();</script><script>(()=>{var A=Object.defineProperty;var g=(i,o,a)=>o in i?A(i,o,{enumerable:!0,configurable:!0,writable:!0,value:a}):i[o]=a;var d=(i,o,a)=>g(i,typeof o!="symbol"?o+"":o,a);{let i={0:t=>m(t),1:t=>a(t),2:t=>new RegExp(t),3:t=>new Date(t),4:t=>new Map(a(t)),5:t=>new Set(a(t)),6:t=>BigInt(t),7:t=>new URL(t),8:t=>new Uint8Array(t),9:t=>new Uint16Array(t),10:t=>new Uint32Array(t),11:t=>1/0*t},o=t=>{let[l,e]=t;return l in i?i[l](e):void 0},a=t=>t.map(o),m=t=>typeof t!="object"||t===null?t:Object.fromEntries(Object.entries(t).map(([l,e])=>[l,o(e)]));class y extends HTMLElement{constructor(){super(...arguments);d(this,"Component");d(this,"hydrator");d(this,"hydrate",async()=>{var b;if(!this.hydrator||!this.isConnected)return;let e=(b=this.parentElement)==null?void 0:b.closest("astro-island[ssr]");if(e){e.addEventListener("astro:hydrate",this.hydrate,{once:!0});return}let c=this.querySelectorAll("astro-slot"),n={},h=this.querySelectorAll("template[data-astro-template]");for(let r of h){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("data-astro-template")||"default"]=r.innerHTML,r.remove())}for(let r of c){let s=r.closest(this.tagName);s!=null&&s.isSameNode(this)&&(n[r.getAttribute("name")||"default"]=r.innerHTML)}let p;try{p=this.hasAttribute("props")?m(JSON.parse(this.getAttribute("props"))):{}}catch(r){let s=this.getAttribute("component-url")||"<unknown>",v=this.getAttribute("component-export");throw v&&(s+=` (export ${v})`),console.error(`[hydrate] Error parsing props for component ${s}`,this.getAttribute("props"),r),r}let u;await this.hydrator(this)(this.Component,p,n,{client:this.getAttribute("client")}),this.removeAttribute("ssr"),this.dispatchEvent(new CustomEvent("astro:hydrate"))});d(this,"unmount",()=>{this.isConnected||this.dispatchEvent(new CustomEvent("astro:unmount"))})}disconnectedCallback(){document.removeEventListener("astro:after-swap",this.unmount),document.addEventListener("astro:after-swap",this.unmount,{once:!0})}connectedCallback(){if(!this.hasAttribute("await-children")||document.readyState==="interactive"||document.readyState==="complete")this.childrenConnectedCallback();else{let e=()=>{document.removeEventListener("DOMContentLoaded",e),c.disconnect(),this.childrenConnectedCallback()},c=new MutationObserver(()=>{var n;((n=this.lastChild)==null?void 0:n.nodeType)===Node.COMMENT_NODE&&this.lastChild.nodeValue==="astro:end"&&(this.lastChild.remove(),e())});c.observe(this,{childList:!0}),document.addEventListener("DOMContentLoaded",e)}}async childrenConnectedCallback(){let e=this.getAttribute("before-hydration-url");e&&await import(e),this.start()}async start(){let e=JSON.parse(this.getAttribute("opts")),c=this.getAttribute("client");if(Astro[c]===void 0){window.addEventListener(`astro:${c}`,()=>this.start(),{once:!0});return}try{await Astro[c](async()=>{let n=this.getAttribute("renderer-url"),[h,{default:p}]=await Promise.all([import(this.getAttribute("component-url")),n?import(n):()=>()=>{}]),u=this.getAttribute("component-export")||"default";if(!u.includes("."))this.Component=h[u];else{this.Component=h;for(let f of u.split("."))this.Component=this.Component[f]}return this.hydrator=p,this.hydrate},e,this)}catch(n){console.error(`[astro-island] Error hydrating ${this.getAttribute("component-url")}`,n)}}attributeChangedCallback(){this.hydrate()}}d(y,"observedAttributes",["props"]),customElements.get("astro-island")||customElements.define("astro-island",y)}})();</script><astro-island uid="Z6oyip" component-url="/_astro/Comments.CcLuMn2q.js" component-export="default" renderer-url="/_astro/client.CQ_Ps7nf.js" props="{&quot;data-astro-cid-jxnjfbl4&quot;:[0,true]}" ssr client="only" opts="{&quot;name&quot;:&quot;Comments&quot;,&quot;value&quot;:&quot;react&quot;}"></astro-island> </div>  <div class="art-prevnext" data-astro-cid-jxnjfbl4> <a href="/writing/what-happens-when-you-type-a-url" class="prevnext-link" data-astro-cid-jxnjfbl4> <span class="prevnext-dir" data-astro-cid-jxnjfbl4>← Previous</span> <span class="prevnext-title" data-astro-cid-jxnjfbl4>System Design: What Actually Happens When You Type a URL and Hit Enter</span> </a> <div data-astro-cid-jxnjfbl4></div> </div> </div> <script type="module">const r='a[href], button, [role="button"], .seg, summary';let n=null;function c(t){n??=new AudioContext,n.state==="suspended"&&n.resume();const e=n.currentTime,a=n.createOscillator(),i=n.createGain();a.type="sine",a.frequency.setValueAtTime(t,e),a.frequency.exponentialRampToValueAtTime(t*.55,e+.04),i.gain.setValueAtTime(1e-4,e),i.gain.exponentialRampToValueAtTime(.06,e+.004),i.gain.exponentialRampToValueAtTime(1e-4,e+.045),a.connect(i).connect(n.destination),a.start(e),a.stop(e+.05)}function o(t){c(t.closest(".glass")?520:1250)}function s(t){const e=t.target?.closest?.(r);return!e||e.matches(':disabled, [aria-disabled="true"]')?null:e}document.addEventListener("pointerdown",t=>{if(t.button!==0)return;const e=s(t);e&&o(e)},{capture:!0,passive:!0});document.addEventListener("click",t=>{if(t.detail!==0)return;const e=s(t);e&&o(e)},{capture:!0});</script> </body> </html>  <script type="module" src="/_astro/_slug_.astro_astro_type_script_index_0_lang.Ikt-jeNL.js"></script>

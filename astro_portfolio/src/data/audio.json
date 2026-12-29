@@ -62,6 +62,14 @@
     "hash": "93f5f371606abe82",
     "durationSec": 360
   },
+  "how-to-design-a-rate-limiter": {
+    "file": "/audio/how-to-design-a-rate-limiter.mp3",
+    "timings": "/audio/how-to-design-a-rate-limiter.json",
+    "hash": "1e0711541d51bb79",
+    "engine": "kokoro",
+    "voice": "af_heart",
+    "durationSec": 602
+  },
   "implementing-unit-tests-for-riverpod": {
     "file": "/audio/implementing-unit-tests-for-riverpod.mp3",
     "timings": "/audio/implementing-unit-tests-for-riverpod.json",
