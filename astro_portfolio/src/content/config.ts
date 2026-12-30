@@ -36,6 +36,7 @@ const projectsCollection = defineCollection({
     description: z.string(),
     tags: z.array(z.string()),
     image_url: z.string().optional(),
+    website: z.string().optional(),
     github: z.string().optional(),
     play_store: z.string().optional(),
     app_store: z.string().optional(),

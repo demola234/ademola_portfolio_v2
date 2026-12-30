@@ -186,7 +186,125 @@ return { allowed, math.floor(tokens), retry_after }
 &lt;li&gt;Decide how each endpoint behaves when the limiter is down, before it happens.&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;To take the design further, try this: your gateways run in three regions, and a client has one global limit of 100 requests per minute. Where should the counter live, and what do you give up with each answer?&lt;/p&gt;
-</content:encoded><category>system-design</category><category>rate-limiting</category><category>redis</category><category>backend</category></item><item><title>System Design: What Actually Happens When You Type a URL and Hit Enter</title><link>https://demola.dev/writing/what-happens-when-you-type-a-url</link><guid isPermaLink="true">https://demola.dev/writing/what-happens-when-you-type-a-url</guid><description>DNS, TCP, TLS and HTTP explained with one office-visit analogy: where the round trips go, why new connections make apps slow, and how keep-alive, HTTP/2, CDNs and connection pools fix it.</description><pubDate>Thu, 24 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;You type a URL, hit enter, and the page shows up. It feels like one thing happened.&lt;/p&gt;
+</content:encoded><category>system-design</category><category>rate-limiting</category><category>redis</category><category>backend</category></item><item><title>System Design: Caching Is Easy Until the Data Changes</title><link>https://demola.dev/writing/caching-is-easy-until-the-data-changes</link><guid isPermaLink="true">https://demola.dev/writing/caching-is-easy-until-the-data-changes</guid><description>Cache-aside, write-through vs write-back, TTLs vs deleting on change, cache stampedes, eviction and where to keep a cache, all explained with one shop attendant and a piece of paper on the counter.</description><pubDate>Thu, 24 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;Your app is slow, so you add a cache. Now it&apos;s fast, and everybody is happy.&lt;/p&gt;
+&lt;p&gt;Then someone changes a price, and half of your users still see the old one.&lt;/p&gt;
+&lt;p&gt;That&apos;s the thing about caching. Saving a copy of your data is easy. Knowing when that copy is wrong is the hard part. There&apos;s a famous line from Phil Karlton about it: &quot;There are only two hard things in Computer Science: cache invalidation and naming things.&quot;&lt;/p&gt;
+&lt;p&gt;Let&apos;s start with what a cache is, then get to the hard part.&lt;/p&gt;
+&lt;h2&gt;Think of it like a shop&lt;/h2&gt;
+&lt;p&gt;Imagine a shop where all the prices are written in a big book at the back. Every time a customer asks for a price, the attendant walks to the back, opens the book, finds the item, and walks back to the counter.&lt;/p&gt;
+&lt;p&gt;After the tenth person asks for the price of the same bag of rice, the attendant gets tired and writes it on a piece of paper on the counter. Now the answer takes a second.&lt;/p&gt;
+&lt;p&gt;That piece of paper is a cache. The book is your database.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;At the shop&lt;/th&gt;
+&lt;th&gt;In your app&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;The price book at the back&lt;/td&gt;
+&lt;td&gt;Database&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;The paper on the counter&lt;/td&gt;
+&lt;td&gt;Cache&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;The price is on the paper&lt;/td&gt;
+&lt;td&gt;Cache hit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;It isn&apos;t, so you walk to the back&lt;/td&gt;
+&lt;td&gt;Cache miss&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;The paper has an old price&lt;/td&gt;
+&lt;td&gt;Stale data&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;And here&apos;s the problem. The owner changes the price of rice in the book, but nobody tells the attendant. The paper is now wrong, and the attendant is confidently giving people the wrong price.&lt;/p&gt;
+&lt;p&gt;Everything else in this article is about that piece of paper.&lt;/p&gt;
+&lt;h2&gt;Is it worth it?&lt;/h2&gt;
+&lt;p&gt;Let&apos;s use some made-up numbers. Reading from the database takes 50 ms, and checking the cache takes 1 ms.&lt;/p&gt;
+&lt;p&gt;You get 100 requests, and 95 of them find what they need in the cache:&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;&lt;/th&gt;
+&lt;th&gt;How it adds up&lt;/th&gt;
+&lt;th&gt;Total&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;No cache&lt;/td&gt;
+&lt;td&gt;100 × 50 ms&lt;/td&gt;
+&lt;td&gt;5,000 ms&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;With a cache&lt;/td&gt;
+&lt;td&gt;100 × 1 ms + 5 × 50 ms&lt;/td&gt;
+&lt;td&gt;350 ms&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;That 95 out of 100 is called the &lt;strong&gt;hit rate&lt;/strong&gt;. The database also went from 100 reads to 5, and that matters as much as the speed when you have a lot of users.&lt;/p&gt;
+&lt;h2&gt;Reading: check the paper first&lt;/h2&gt;
+&lt;p&gt;The most common way to use a cache is called &lt;strong&gt;cache-aside&lt;/strong&gt;, and it&apos;s exactly what the attendant does. Check the paper. If the price is there, use it. If it isn&apos;t, go to the book, then write the price on the paper for the next person.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/caching/shop-caching-1-cache-aside.gif&quot; alt=&quot;Cache-aside: the attendant checks the paper first. On a miss they walk to the price book, then write the price on the paper for the next customer.&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;The first person to ask always waits. Everyone after that gets the fast answer.&lt;/p&gt;
+&lt;p&gt;The nice thing here is that you only save what people actually ask for. The catch is that the cache has no idea when the database changes. If nobody tells it, it keeps serving the old value.&lt;/p&gt;
+&lt;h2&gt;Writing: which one do you update first?&lt;/h2&gt;
+&lt;p&gt;Reading was the easy part. When the price changes, there are now two places to update, the book and the paper.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Write-through&lt;/strong&gt; means you update both before you say you&apos;re done. The cache and the database stay in step, but every write is slower because it waits for two things.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Write-back&lt;/strong&gt; means you update the paper, say you&apos;re done, and copy it into the book later. Writes are really fast this way. But if someone spills water on the paper before you get to the book, that change is gone. In real life, that&apos;s your cache server crashing before it saves to the database.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/caching/shop-caching-2-write-through-vs-write-back.gif&quot; alt=&quot;Write-through updates the paper and the book before confirming. Write-back updates only the paper, confirms, and copies to the book later, so a spill can lose the change.&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;So it depends on what you&apos;re saving. Losing a few likes on a post is probably fine. Losing someone&apos;s transfer isn&apos;t.&lt;/p&gt;
+&lt;h2&gt;So how does the cache find out it&apos;s wrong?&lt;/h2&gt;
+&lt;p&gt;This is the hard part, and it&apos;s called &lt;strong&gt;cache invalidation&lt;/strong&gt;. There are two common ways to do it.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Give it an expiry time.&lt;/strong&gt; This is a &lt;strong&gt;TTL&lt;/strong&gt; (time to live). You throw the paper away every hour and start a new one, whether the prices changed or not. It&apos;s simple, and you don&apos;t have to track anything. But if the price changes one minute after you wrote it down, you&apos;ll be wrong for the next 59 minutes.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Delete it when the data changes.&lt;/strong&gt; The owner updates the book, then walks over and crosses the old price off the paper. The next person who asks sends the attendant back to the book, and they get the new price.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/caching/shop-caching-3-ttl-vs-delete.gif&quot; alt=&quot;With a TTL, customers keep seeing the old price until the paper expires. Deleting on change crosses the price off straight away, so the next customer gets the new one.&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Deleting sounds like the obvious winner, until the same data is saved in many places. Say a user changes their name. It might be cached in their profile, in every comment they wrote, and in a list of followers somewhere. Miss one, and you have a bug that only some people can see.&lt;/p&gt;
+&lt;p&gt;That&apos;s why many teams do both. They delete what they know about, and keep a TTL as a backup for whatever they missed.&lt;/p&gt;
+&lt;p&gt;Small tip: update the database first, then delete the cached copy. If you delete it first, someone can come in between, read the old value, and save it right back.&lt;/p&gt;
+&lt;h2&gt;When everybody runs to the back at once&lt;/h2&gt;
+&lt;p&gt;This one is sneaky, because the cache works perfectly right until it doesn&apos;t.&lt;/p&gt;
+&lt;p&gt;Picture a very popular item. Hundreds of people are asking for it, and the paper is handling all of them. Then the paper expires. All of those people get a miss at the same moment, and every one of them goes to the database for the same thing.&lt;/p&gt;
+&lt;p&gt;This is a &lt;strong&gt;cache stampede&lt;/strong&gt;, and it can take down a database that was doing fine a second ago.&lt;/p&gt;
+&lt;p&gt;The fix is to let one person go. The first request takes a &lt;strong&gt;lock&lt;/strong&gt;, which is just a way of saying &quot;I&apos;m on it&quot;. Everyone else waits a little, and when the first one comes back with the answer, they all use it.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/caching/shop-caching-4-cache-stampede.gif&quot; alt=&quot;Without a lock, every customer runs to the price book when the paper expires. With a lock, one goes to the book while the rest wait and share the answer.&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Another simple fix is to not let everything expire at the same time. Instead of giving every item exactly 60 minutes, give one 57, another 63, and so on.&lt;/p&gt;
+&lt;h2&gt;What happens when the paper is full?&lt;/h2&gt;
+&lt;p&gt;A cache is small compared to a database, so at some point it runs out of space and something has to go. The rule for choosing what goes is called the &lt;strong&gt;eviction policy&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;The one you&apos;ll see most is &lt;strong&gt;LRU&lt;/strong&gt; (least recently used). It removes whatever nobody has asked for in the longest time. If no one has asked for the price of candles since last month, that&apos;s the line you wipe off.&lt;/p&gt;
+&lt;h2&gt;Where do you keep it?&lt;/h2&gt;
+&lt;p&gt;There isn&apos;t just one place. From closest to the user to furthest:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;On the device.&lt;/strong&gt; Your browser or mobile app keeps its own copy. It&apos;s the fastest, but it only helps that one person.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;On a CDN.&lt;/strong&gt; Servers around the world keep copies of things like images, close to the people asking for them.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Inside your server.&lt;/strong&gt; It&apos;s kept in the server&apos;s own memory. Very fast, but if you have five servers, you have five different papers.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;In a shared cache, like Redis or Memcached.&lt;/strong&gt; All your servers read from the same one, so it&apos;s one short trip away, but everybody sees the same thing.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Should you even cache it?&lt;/h2&gt;
+&lt;p&gt;Before you add one, ask two questions.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Is it read a lot more than it changes?&lt;/strong&gt; A product page or a user&apos;s profile, yes. Something that changes almost every time you read it, no, because you&apos;ll be throwing the paper away all day.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Is it okay if it&apos;s a little old?&lt;/strong&gt; A like count that&apos;s one minute behind won&apos;t hurt anybody. The balance someone is about to spend from is different, so check that against the real thing.&lt;/p&gt;
+&lt;p&gt;If you get two yeses, cache it.&lt;/p&gt;
+&lt;h2&gt;If someone asks you in an interview&lt;/h2&gt;
+&lt;p&gt;This is the short version:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Check the cache first. On a miss, read the database and save a copy (cache-aside).&lt;/li&gt;
+&lt;li&gt;Write to both for safety (write-through), or to the cache first for speed (write-back).&lt;/li&gt;
+&lt;li&gt;Use a TTL so nothing stays wrong forever.&lt;/li&gt;
+&lt;li&gt;Delete the cached copy when the data changes.&lt;/li&gt;
+&lt;li&gt;Protect popular items from a stampede with a lock or mixed expiry times.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Then say what happens when the cache is wrong, and for how long. That&apos;s usually the part they&apos;re waiting to hear.&lt;/p&gt;
+&lt;p&gt;So the next time you&apos;re about to add a cache, don&apos;t start with Redis. Start with one question: when this changes, who&apos;s going to tell the paper?&lt;/p&gt;
+</content:encoded><category>system-design</category><category>caching</category><category>performance</category><category>backend</category></item><item><title>System Design: What Actually Happens When You Type a URL and Hit Enter</title><link>https://demola.dev/writing/what-happens-when-you-type-a-url</link><guid isPermaLink="true">https://demola.dev/writing/what-happens-when-you-type-a-url</guid><description>DNS, TCP, TLS and HTTP explained with one office-visit analogy: where the round trips go, why new connections make apps slow, and how keep-alive, HTTP/2, CDNs and connection pools fix it.</description><pubDate>Thu, 24 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;You type a URL, hit enter, and the page shows up. It feels like one thing happened.&lt;/p&gt;
 &lt;p&gt;It wasn’t one thing. Before the server even saw your request, your browser had to find out where the server lives, call it, and agree on a secret way of talking to it. All of that takes time, and any part of it can fail.&lt;/p&gt;
 &lt;p&gt;This is also a very common system design interview question: “walk me through what happens when a user hits your API”. So let’s walk through it, slowly, and I’ll explain the big words as we meet them.&lt;/p&gt;
 &lt;h2&gt;Think of it like visiting an office&lt;/h2&gt;
@@ -308,585 +426,7 @@ return { allowed, math.floor(tokens), retry_after }
 &lt;/ol&gt;
 &lt;p&gt;Then talk about what you’d do when it’s slow. Fewer trips, shorter trips.&lt;/p&gt;
 &lt;p&gt;Next time a page takes forever to load, open the network tab in your browser’s dev tools and click on a request. You’ll see most of these steps there, each with its own time. It’s a nice way to find out who’s really wasting your time.&lt;/p&gt;
-</content:encoded><category>system-design</category><category>networking</category><category>http</category><category>performance</category></item><item><title>System Design: Caching Is Easy Until the Data Changes</title><link>https://demola.dev/writing/caching-is-easy-until-the-data-changes</link><guid isPermaLink="true">https://demola.dev/writing/caching-is-easy-until-the-data-changes</guid><description>Cache-aside, write-through vs write-back, TTLs vs deleting on change, cache stampedes, eviction and where to keep a cache, all explained with one shop attendant and a piece of paper on the counter.</description><pubDate>Thu, 24 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;Your app is slow, so you add a cache. Now it&apos;s fast, and everybody is happy.&lt;/p&gt;
-&lt;p&gt;Then someone changes a price, and half of your users still see the old one.&lt;/p&gt;
-&lt;p&gt;That&apos;s the thing about caching. Saving a copy of your data is easy. Knowing when that copy is wrong is the hard part. There&apos;s a famous line from Phil Karlton about it: &quot;There are only two hard things in Computer Science: cache invalidation and naming things.&quot;&lt;/p&gt;
-&lt;p&gt;Let&apos;s start with what a cache is, then get to the hard part.&lt;/p&gt;
-&lt;h2&gt;Think of it like a shop&lt;/h2&gt;
-&lt;p&gt;Imagine a shop where all the prices are written in a big book at the back. Every time a customer asks for a price, the attendant walks to the back, opens the book, finds the item, and walks back to the counter.&lt;/p&gt;
-&lt;p&gt;After the tenth person asks for the price of the same bag of rice, the attendant gets tired and writes it on a piece of paper on the counter. Now the answer takes a second.&lt;/p&gt;
-&lt;p&gt;That piece of paper is a cache. The book is your database.&lt;/p&gt;
-&lt;table&gt;
-&lt;thead&gt;
-&lt;tr&gt;
-&lt;th&gt;At the shop&lt;/th&gt;
-&lt;th&gt;In your app&lt;/th&gt;
-&lt;/tr&gt;
-&lt;/thead&gt;
-&lt;tbody&gt;
-&lt;tr&gt;
-&lt;td&gt;The price book at the back&lt;/td&gt;
-&lt;td&gt;Database&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;The paper on the counter&lt;/td&gt;
-&lt;td&gt;Cache&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;The price is on the paper&lt;/td&gt;
-&lt;td&gt;Cache hit&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;It isn&apos;t, so you walk to the back&lt;/td&gt;
-&lt;td&gt;Cache miss&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;The paper has an old price&lt;/td&gt;
-&lt;td&gt;Stale data&lt;/td&gt;
-&lt;/tr&gt;
-&lt;/tbody&gt;
-&lt;/table&gt;
-&lt;p&gt;And here&apos;s the problem. The owner changes the price of rice in the book, but nobody tells the attendant. The paper is now wrong, and the attendant is confidently giving people the wrong price.&lt;/p&gt;
-&lt;p&gt;Everything else in this article is about that piece of paper.&lt;/p&gt;
-&lt;h2&gt;Is it worth it?&lt;/h2&gt;
-&lt;p&gt;Let&apos;s use some made-up numbers. Reading from the database takes 50 ms, and checking the cache takes 1 ms.&lt;/p&gt;
-&lt;p&gt;You get 100 requests, and 95 of them find what they need in the cache:&lt;/p&gt;
-&lt;table&gt;
-&lt;thead&gt;
-&lt;tr&gt;
-&lt;th&gt;&lt;/th&gt;
-&lt;th&gt;How it adds up&lt;/th&gt;
-&lt;th&gt;Total&lt;/th&gt;
-&lt;/tr&gt;
-&lt;/thead&gt;
-&lt;tbody&gt;
-&lt;tr&gt;
-&lt;td&gt;No cache&lt;/td&gt;
-&lt;td&gt;100 × 50 ms&lt;/td&gt;
-&lt;td&gt;5,000 ms&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;With a cache&lt;/td&gt;
-&lt;td&gt;100 × 1 ms + 5 × 50 ms&lt;/td&gt;
-&lt;td&gt;350 ms&lt;/td&gt;
-&lt;/tr&gt;
-&lt;/tbody&gt;
-&lt;/table&gt;
-&lt;p&gt;That 95 out of 100 is called the &lt;strong&gt;hit rate&lt;/strong&gt;. The database also went from 100 reads to 5, and that matters as much as the speed when you have a lot of users.&lt;/p&gt;
-&lt;h2&gt;Reading: check the paper first&lt;/h2&gt;
-&lt;p&gt;The most common way to use a cache is called &lt;strong&gt;cache-aside&lt;/strong&gt;, and it&apos;s exactly what the attendant does. Check the paper. If the price is there, use it. If it isn&apos;t, go to the book, then write the price on the paper for the next person.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/caching/shop-caching-1-cache-aside.gif&quot; alt=&quot;Cache-aside: the attendant checks the paper first. On a miss they walk to the price book, then write the price on the paper for the next customer.&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;The first person to ask always waits. Everyone after that gets the fast answer.&lt;/p&gt;
-&lt;p&gt;The nice thing here is that you only save what people actually ask for. The catch is that the cache has no idea when the database changes. If nobody tells it, it keeps serving the old value.&lt;/p&gt;
-&lt;h2&gt;Writing: which one do you update first?&lt;/h2&gt;
-&lt;p&gt;Reading was the easy part. When the price changes, there are now two places to update, the book and the paper.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Write-through&lt;/strong&gt; means you update both before you say you&apos;re done. The cache and the database stay in step, but every write is slower because it waits for two things.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Write-back&lt;/strong&gt; means you update the paper, say you&apos;re done, and copy it into the book later. Writes are really fast this way. But if someone spills water on the paper before you get to the book, that change is gone. In real life, that&apos;s your cache server crashing before it saves to the database.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/caching/shop-caching-2-write-through-vs-write-back.gif&quot; alt=&quot;Write-through updates the paper and the book before confirming. Write-back updates only the paper, confirms, and copies to the book later, so a spill can lose the change.&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;So it depends on what you&apos;re saving. Losing a few likes on a post is probably fine. Losing someone&apos;s transfer isn&apos;t.&lt;/p&gt;
-&lt;h2&gt;So how does the cache find out it&apos;s wrong?&lt;/h2&gt;
-&lt;p&gt;This is the hard part, and it&apos;s called &lt;strong&gt;cache invalidation&lt;/strong&gt;. There are two common ways to do it.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Give it an expiry time.&lt;/strong&gt; This is a &lt;strong&gt;TTL&lt;/strong&gt; (time to live). You throw the paper away every hour and start a new one, whether the prices changed or not. It&apos;s simple, and you don&apos;t have to track anything. But if the price changes one minute after you wrote it down, you&apos;ll be wrong for the next 59 minutes.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Delete it when the data changes.&lt;/strong&gt; The owner updates the book, then walks over and crosses the old price off the paper. The next person who asks sends the attendant back to the book, and they get the new price.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/caching/shop-caching-3-ttl-vs-delete.gif&quot; alt=&quot;With a TTL, customers keep seeing the old price until the paper expires. Deleting on change crosses the price off straight away, so the next customer gets the new one.&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;Deleting sounds like the obvious winner, until the same data is saved in many places. Say a user changes their name. It might be cached in their profile, in every comment they wrote, and in a list of followers somewhere. Miss one, and you have a bug that only some people can see.&lt;/p&gt;
-&lt;p&gt;That&apos;s why many teams do both. They delete what they know about, and keep a TTL as a backup for whatever they missed.&lt;/p&gt;
-&lt;p&gt;Small tip: update the database first, then delete the cached copy. If you delete it first, someone can come in between, read the old value, and save it right back.&lt;/p&gt;
-&lt;h2&gt;When everybody runs to the back at once&lt;/h2&gt;
-&lt;p&gt;This one is sneaky, because the cache works perfectly right until it doesn&apos;t.&lt;/p&gt;
-&lt;p&gt;Picture a very popular item. Hundreds of people are asking for it, and the paper is handling all of them. Then the paper expires. All of those people get a miss at the same moment, and every one of them goes to the database for the same thing.&lt;/p&gt;
-&lt;p&gt;This is a &lt;strong&gt;cache stampede&lt;/strong&gt;, and it can take down a database that was doing fine a second ago.&lt;/p&gt;
-&lt;p&gt;The fix is to let one person go. The first request takes a &lt;strong&gt;lock&lt;/strong&gt;, which is just a way of saying &quot;I&apos;m on it&quot;. Everyone else waits a little, and when the first one comes back with the answer, they all use it.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/caching/shop-caching-4-cache-stampede.gif&quot; alt=&quot;Without a lock, every customer runs to the price book when the paper expires. With a lock, one goes to the book while the rest wait and share the answer.&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;Another simple fix is to not let everything expire at the same time. Instead of giving every item exactly 60 minutes, give one 57, another 63, and so on.&lt;/p&gt;
-&lt;h2&gt;What happens when the paper is full?&lt;/h2&gt;
-&lt;p&gt;A cache is small compared to a database, so at some point it runs out of space and something has to go. The rule for choosing what goes is called the &lt;strong&gt;eviction policy&lt;/strong&gt;.&lt;/p&gt;
-&lt;p&gt;The one you&apos;ll see most is &lt;strong&gt;LRU&lt;/strong&gt; (least recently used). It removes whatever nobody has asked for in the longest time. If no one has asked for the price of candles since last month, that&apos;s the line you wipe off.&lt;/p&gt;
-&lt;h2&gt;Where do you keep it?&lt;/h2&gt;
-&lt;p&gt;There isn&apos;t just one place. From closest to the user to furthest:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;On the device.&lt;/strong&gt; Your browser or mobile app keeps its own copy. It&apos;s the fastest, but it only helps that one person.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;On a CDN.&lt;/strong&gt; Servers around the world keep copies of things like images, close to the people asking for them.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Inside your server.&lt;/strong&gt; It&apos;s kept in the server&apos;s own memory. Very fast, but if you have five servers, you have five different papers.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;In a shared cache, like Redis or Memcached.&lt;/strong&gt; All your servers read from the same one, so it&apos;s one short trip away, but everybody sees the same thing.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;Should you even cache it?&lt;/h2&gt;
-&lt;p&gt;Before you add one, ask two questions.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Is it read a lot more than it changes?&lt;/strong&gt; A product page or a user&apos;s profile, yes. Something that changes almost every time you read it, no, because you&apos;ll be throwing the paper away all day.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Is it okay if it&apos;s a little old?&lt;/strong&gt; A like count that&apos;s one minute behind won&apos;t hurt anybody. The balance someone is about to spend from is different, so check that against the real thing.&lt;/p&gt;
-&lt;p&gt;If you get two yeses, cache it.&lt;/p&gt;
-&lt;h2&gt;If someone asks you in an interview&lt;/h2&gt;
-&lt;p&gt;This is the short version:&lt;/p&gt;
-&lt;ol&gt;
-&lt;li&gt;Check the cache first. On a miss, read the database and save a copy (cache-aside).&lt;/li&gt;
-&lt;li&gt;Write to both for safety (write-through), or to the cache first for speed (write-back).&lt;/li&gt;
-&lt;li&gt;Use a TTL so nothing stays wrong forever.&lt;/li&gt;
-&lt;li&gt;Delete the cached copy when the data changes.&lt;/li&gt;
-&lt;li&gt;Protect popular items from a stampede with a lock or mixed expiry times.&lt;/li&gt;
-&lt;/ol&gt;
-&lt;p&gt;Then say what happens when the cache is wrong, and for how long. That&apos;s usually the part they&apos;re waiting to hear.&lt;/p&gt;
-&lt;p&gt;So the next time you&apos;re about to add a cache, don&apos;t start with Redis. Start with one question: when this changes, who&apos;s going to tell the paper?&lt;/p&gt;
-</content:encoded><category>system-design</category><category>caching</category><category>performance</category><category>backend</category></item><item><title>Master Concurrency in Kotlin: The Fundamentals</title><link>https://demola.dev/writing/master-concurrency-kotlin-fundamentals</link><guid isPermaLink="true">https://demola.dev/writing/master-concurrency-kotlin-fundamentals</guid><description>From how Android runs your app and draws each frame, up to coroutines, dispatchers, scopes, Job vs SupervisorJob and exception handling, explained with one apartment-building analogy you won&apos;t forget.</description><pubDate>Wed, 09 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;Concurrency is one of those concepts that looks deceptively complicated until you actually take the time to understand what it is. Most tutorials jump straight to &lt;code&gt;launch&lt;/code&gt; and &lt;code&gt;async&lt;/code&gt;, and you end up memorising APIs without knowing what problem they solve.&lt;/p&gt;
-&lt;p&gt;This article goes the other way. We start with how the operating system actually runs your app and draws its screen, because once you see that, the need for concurrency becomes obvious. Then we build up, one piece at a time, to coroutines, dispatchers, scopes, jobs, &lt;code&gt;SupervisorJob&lt;/code&gt; and exception handling.&lt;/p&gt;
-&lt;p&gt;Throughout, we&apos;ll use one picture and keep coming back to it:&lt;/p&gt;
-&lt;table&gt;
-&lt;thead&gt;
-&lt;tr&gt;
-&lt;th&gt;Real thing&lt;/th&gt;
-&lt;th&gt;Real World Illustrations&lt;/th&gt;
-&lt;/tr&gt;
-&lt;/thead&gt;
-&lt;tbody&gt;
-&lt;tr&gt;
-&lt;td&gt;Process&lt;/td&gt;
-&lt;td&gt;Your apartment&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Thread&lt;/td&gt;
-&lt;td&gt;A worker living in the apartment&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Main thread&lt;/td&gt;
-&lt;td&gt;The one worker who paints the screen&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;MessageQueue&lt;/td&gt;
-&lt;td&gt;The worker&apos;s conveyor belt of tasks&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Frame&lt;/td&gt;
-&lt;td&gt;One page of a flipbook&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Coroutine&lt;/td&gt;
-&lt;td&gt;A task with a sticky note that says where to resume&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Dispatcher&lt;/td&gt;
-&lt;td&gt;The manager who picks which team of workers runs a task&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Scope and Job&lt;/td&gt;
-&lt;td&gt;The family a task belongs to&lt;/td&gt;
-&lt;/tr&gt;
-&lt;/tbody&gt;
-&lt;/table&gt;
-&lt;p&gt;If you remember the table, you&apos;ll remember the article.&lt;/p&gt;
-&lt;h2&gt;Part 1: How an Android app actually runs&lt;/h2&gt;
-&lt;p&gt;Before we talk about doing many things at once, we need to know who is doing the work in the first place.&lt;/p&gt;
-&lt;h3&gt;Your app is a process&lt;/h3&gt;
-&lt;p&gt;When you tap your app&apos;s icon, Android (which runs on Linux) creates a &lt;strong&gt;process&lt;/strong&gt; for it.&lt;/p&gt;
-&lt;p&gt;The phone is a big apartment building. Every app gets its own apartment: its own rooms, its own furniture (memory), its own front door. Instagram can&apos;t walk into your apartment and move your couch. The building manager (the OS) hands out apartments and decides who gets electricity and water (CPU time and memory).&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/01_process.gif&quot; alt=&quot;Each app gets its own apartment: its own rooms and memory&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;Under the hood, Android starts every app by &lt;em&gt;forking&lt;/em&gt; a pre-warmed process called &lt;strong&gt;Zygote&lt;/strong&gt;, which already has the Android runtime (ART) and common framework classes loaded. That&apos;s why apps start faster than they would from scratch.&lt;/p&gt;
-&lt;h3&gt;Inside the process live threads&lt;/h3&gt;
-&lt;p&gt;An empty apartment gets nothing done. Someone has to do the work, and that someone is a &lt;strong&gt;thread&lt;/strong&gt;: a sequence of instructions the CPU runs one after another.&lt;/p&gt;
-&lt;p&gt;A thread is a worker in your apartment with a to-do list. They do one thing at a time, in order. When your process is created, you get exactly &lt;strong&gt;one worker to start with: the main thread&lt;/strong&gt;.&lt;/p&gt;
-&lt;p&gt;A process can have many threads, and they all &lt;strong&gt;share the same apartment (memory)&lt;/strong&gt;. Remember that. It&apos;s the source of most concurrency bugs.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/02_threads.gif&quot; alt=&quot;Threads are workers inside the process, each doing its own job&quot; /&gt;&lt;/p&gt;
-&lt;h3&gt;The main thread is a worker stuck in a loop&lt;/h3&gt;
-&lt;p&gt;When your app starts, Android calls &lt;code&gt;ActivityThread.main()&lt;/code&gt;. Simplified, it looks like this:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;fun main() {
-    Looper.prepareMainLooper()
-    Looper.loop()
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;Looper.prepareMainLooper()&lt;/code&gt; gives the main thread its to-do list, the &lt;code&gt;MessageQueue&lt;/code&gt;. Once the app is set up, &lt;code&gt;Looper.loop()&lt;/code&gt; starts working through that list and never returns.&lt;/p&gt;
-&lt;p&gt;And &lt;code&gt;Looper.loop()&lt;/code&gt; is essentially:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;while (true) {
-    val message = messageQueue.next()
-    message.handle()
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;messageQueue.next()&lt;/code&gt; waits until a task is on the queue and hands it over. &lt;code&gt;message.handle()&lt;/code&gt; runs it, and the loop goes back for the next one, forever.&lt;/p&gt;
-&lt;p&gt;The main thread stands next to a conveyor belt (the &lt;strong&gt;MessageQueue&lt;/strong&gt;). Tasks roll down it: &quot;the user tapped a button&quot;, &quot;start this Activity&quot;, &quot;draw the screen&quot;. The worker picks up one task, finishes it, picks up the next. Forever.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/04_message_queue.gif&quot; alt=&quot;The main thread takes one task off the MessageQueue, finishes it, then takes the next&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;Every &lt;code&gt;onCreate()&lt;/code&gt;, every click listener, every Compose recomposition is a task on that belt, handled by that &lt;strong&gt;one&lt;/strong&gt; worker.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/03_main_thread.gif&quot; alt=&quot;The main thread repaints the screen, one frame about every 16 ms&quot; /&gt;&lt;/p&gt;
-&lt;h3&gt;How the screen gets drawn&lt;/h3&gt;
-&lt;p&gt;Your screen isn&apos;t a still picture. It&apos;s a &lt;strong&gt;flipbook&lt;/strong&gt;. On a 60 Hz display it shows 60 new pages every second, so your app has about &lt;strong&gt;16 ms&lt;/strong&gt; to prepare each one. On a 120 Hz display, about &lt;strong&gt;8 ms&lt;/strong&gt;.&lt;/p&gt;
-&lt;p&gt;Each frame goes through the same steps:&lt;/p&gt;
-&lt;ol&gt;
-&lt;li&gt;&lt;strong&gt;VSYNC.&lt;/strong&gt; The display hardware signals: &quot;new page coming, get it ready.&quot;&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Choreographer.&lt;/strong&gt; This Android class hears the signal and puts a &quot;draw the next frame&quot; task on the main thread&apos;s conveyor belt.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Main thread.&lt;/strong&gt; It handles input, runs animations, then measures, lays out and records the drawing (in Compose: composition, layout, drawing).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;RenderThread.&lt;/strong&gt; A separate thread takes those recorded instructions and talks to the GPU to put real pixels on screen.&lt;/li&gt;
-&lt;/ol&gt;
-&lt;p&gt;The display is a drummer. Every 16 ms it hits the drum, &lt;em&gt;boom&lt;/em&gt;, and the main-thread worker has to paint the next flipbook page before the next &lt;em&gt;boom&lt;/em&gt;.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/05_frame_drawn.gif&quot; alt=&quot;VSYNC, Choreographer, main thread, RenderThread: one frame per beat&quot; /&gt;&lt;/p&gt;
-&lt;h3&gt;What happens when the worker is busy&lt;/h3&gt;
-&lt;p&gt;The main thread does &lt;strong&gt;one thing at a time&lt;/strong&gt;. Now imagine this click listener:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;button.setOnClickListener {
-    val data = downloadHugeFile()
-    textView.text = data
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;downloadHugeFile()&lt;/code&gt; takes about 3 seconds, and because it runs inside the click listener, it runs on the main thread. The screen only updates once it returns and &lt;code&gt;textView.text = data&lt;/code&gt; runs.&lt;/p&gt;
-&lt;p&gt;The worker picks up &quot;button clicked&quot; and starts downloading. The drummer hits &lt;em&gt;boom&lt;/em&gt;, and nobody paints. &lt;em&gt;Boom&lt;/em&gt;, still nobody. Taps pile up on the belt, unhandled.&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;A few missed frames is &lt;strong&gt;jank&lt;/strong&gt;: stutters and frozen animations.&lt;/li&gt;
-&lt;li&gt;If the main thread doesn&apos;t respond to input for about &lt;strong&gt;5 seconds&lt;/strong&gt;, Android shows the &quot;App isn&apos;t responding&quot; dialog. That&apos;s an &lt;strong&gt;ANR&lt;/strong&gt;, and Google Play tracks how often your app causes them.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;The only person whose job is painting the flipbook has gone out to buy milk. Nobody paints, so the movie stops.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/06_main_thread_blocked.gif&quot; alt=&quot;A slow download on the main thread: taps pile up and the app ends in an ANR&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;The main thread has one job nobody else can do: &lt;strong&gt;keep the UI alive&lt;/strong&gt;. It must never wait on slow things like network calls, file and database access, or heavy calculations (parsing big JSON, processing images). The obvious fix is to hire more workers.&lt;/p&gt;
-&lt;h2&gt;Part 2: Why plain threads aren&apos;t enough&lt;/h2&gt;
-&lt;p&gt;The classic fix is to start a new thread for slow work and post the result back to the main thread:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;Thread {
-    val data = downloadHugeFile()
-    runOnUiThread { textView.text = data }
-}.start()
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;The download now runs on a new background &lt;code&gt;Thread&lt;/code&gt;, so the main thread stays free. &lt;code&gt;runOnUiThread { }&lt;/code&gt; hands the result back to the main thread, because only the main thread may touch views.&lt;/p&gt;
-&lt;p&gt;It works, but threads come with three problems:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;They&apos;re expensive.&lt;/strong&gt; Each thread gets its own stack of memory, typically around 1 MB on Android. Ten thousand of them would exhaust your app&apos;s memory.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;They&apos;re wasteful.&lt;/strong&gt; A thread waiting on the network just stands there doing nothing, yet it still holds that memory.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;They&apos;re hard to coordinate.&lt;/strong&gt; Getting results back, cancelling work when the user leaves the screen, combining two requests and handling errors all turn into callback spaghetti. Forget to cancel, and the thread updates a screen that no longer exists.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;Hiring a new worker for every errand is expensive, and most of them spend their day standing by the door waiting for a delivery. What we want is fewer workers who never stand around waiting. That&apos;s exactly what coroutines give us.&lt;/p&gt;
-&lt;h2&gt;Part 3: Coroutines, workers who don&apos;t stand around waiting&lt;/h2&gt;
-&lt;p&gt;A worker is making soup, and the recipe says &quot;boil for 10 minutes.&quot; A &lt;em&gt;thread&lt;/em&gt; stands by the pot staring at it for 10 minutes. A &lt;em&gt;coroutine&lt;/em&gt; sticks a note on the pot, &quot;I was at step 4, come back when it boils&quot;, and goes off to do something else. When the pot boils, any free worker reads the note and carries on from step 4.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/07_blocking_vs_suspending.gif&quot; alt=&quot;Blocking waits and does nothing; suspending does other work and resumes when ready&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;A coroutine is &lt;strong&gt;a task that can pause itself without blocking the thread it runs on&lt;/strong&gt;. Pausing is called &lt;strong&gt;suspending&lt;/strong&gt;, and the sticky note is a &lt;strong&gt;continuation&lt;/strong&gt;.&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;suspend fun loadUser(): User {
-    val response = api.getUser()
-    return response.toUser()
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;When &lt;code&gt;api.getUser()&lt;/code&gt; starts the network call, the function suspends and the thread is free for other work. When the data arrives, the function resumes on the next line and returns &lt;code&gt;response.toUser()&lt;/code&gt;.&lt;/p&gt;
-&lt;p&gt;The &lt;code&gt;suspend&lt;/code&gt; keyword tells the compiler &quot;this function may pause.&quot; The compiler then rewrites it into a state machine and quietly adds a &lt;code&gt;Continuation&lt;/code&gt; parameter: the sticky note that remembers which step you were on and what your local variables held.&lt;/p&gt;
-&lt;p&gt;Because a suspended coroutine is just a small object, not a thread, you can run huge numbers of them on a handful of threads:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;runBlocking {
-    repeat(100_000) {
-        launch {
-            delay(1_000)
-            print(&quot;.&quot;)
-        }
-    }
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;This starts 100,000 coroutines that each wait one second and print a dot. &lt;code&gt;delay()&lt;/code&gt; suspends the coroutine without holding a thread, so all of them share a handful of threads.&lt;/p&gt;
-&lt;p&gt;Try that with 100,000 threads and your app falls over.&lt;/p&gt;
-&lt;blockquote&gt;
-&lt;p&gt;&lt;strong&gt;&lt;code&gt;delay()&lt;/code&gt; vs &lt;code&gt;Thread.sleep()&lt;/code&gt;.&lt;/strong&gt; &lt;code&gt;delay()&lt;/code&gt; suspends: the worker leaves the pot and does other work. &lt;code&gt;Thread.sleep()&lt;/code&gt; blocks: the worker falls asleep next to the pot and nobody else can use them. Never call &lt;code&gt;Thread.sleep()&lt;/code&gt; inside a coroutine.&lt;/p&gt;
-&lt;/blockquote&gt;
-&lt;h3&gt;Starting a coroutine: &lt;code&gt;launch&lt;/code&gt; and &lt;code&gt;async&lt;/code&gt;&lt;/h3&gt;
-&lt;p&gt;You can only call a &lt;code&gt;suspend&lt;/code&gt; function from another &lt;code&gt;suspend&lt;/code&gt; function or from inside a coroutine. To start one, you use a &lt;strong&gt;coroutine builder&lt;/strong&gt;:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;scope.launch {
-    saveToDatabase(user)
-}
-
-val user = scope.async { api.getUser() }
-val posts = scope.async { api.getPosts() }
-show(user.await(), posts.await())
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;launch&lt;/code&gt; is fire and forget: it starts work you don&apos;t need an answer from and returns a &lt;code&gt;Job&lt;/code&gt;, not a result. &lt;code&gt;async&lt;/code&gt; starts work that produces a value and returns a &lt;code&gt;Deferred&amp;lt;T&amp;gt;&lt;/code&gt;, and &lt;code&gt;await()&lt;/code&gt; is where you wait to collect it. Both requests here start at once, so they run at the same time and &lt;code&gt;show()&lt;/code&gt; gets both results.&lt;/p&gt;
-&lt;h2&gt;Part 4: Dispatchers, which team does the job?&lt;/h2&gt;
-&lt;p&gt;When a coroutine isn&apos;t paused, it still needs a thread to run on. The &lt;strong&gt;dispatcher&lt;/strong&gt; decides which thread, or pool of threads, that is.&lt;/p&gt;
-&lt;p&gt;The apartment now has teams of workers, each good at different jobs. The dispatcher is the manager who says &quot;you, go to that team.&quot;&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/08_dispatchers.gif&quot; alt=&quot;The dispatcher sends each task to the right team: Main, IO or Default&quot; /&gt;&lt;/p&gt;
-&lt;table&gt;
-&lt;thead&gt;
-&lt;tr&gt;
-&lt;th&gt;Dispatcher&lt;/th&gt;
-&lt;th&gt;Who&apos;s on the team&lt;/th&gt;
-&lt;th&gt;Use it for&lt;/th&gt;
-&lt;/tr&gt;
-&lt;/thead&gt;
-&lt;tbody&gt;
-&lt;tr&gt;
-&lt;td&gt;&lt;code&gt;Dispatchers.Main&lt;/code&gt;&lt;/td&gt;
-&lt;td&gt;The one main thread&lt;/td&gt;
-&lt;td&gt;Updating UI, small quick work&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;&lt;code&gt;Dispatchers.IO&lt;/code&gt;&lt;/td&gt;
-&lt;td&gt;A large pool: 64 threads, or the number of CPU cores if that&apos;s higher&lt;/td&gt;
-&lt;td&gt;Waiting on things: network, disk, database&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;&lt;code&gt;Dispatchers.Default&lt;/code&gt;&lt;/td&gt;
-&lt;td&gt;One thread per CPU core, at least 2&lt;/td&gt;
-&lt;td&gt;Heavy thinking: sorting, parsing JSON, image processing&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;&lt;code&gt;Dispatchers.Unconfined&lt;/code&gt;&lt;/td&gt;
-&lt;td&gt;Whoever happens to be there&lt;/td&gt;
-&lt;td&gt;Almost never; tests and special cases&lt;/td&gt;
-&lt;/tr&gt;
-&lt;/tbody&gt;
-&lt;/table&gt;
-&lt;p&gt;Why is IO&apos;s team so big and Default&apos;s so small? IO workers spend most of their time &lt;em&gt;waiting&lt;/em&gt; on a server or a disk, so many can wait at once without overloading the CPU. Default workers are &lt;em&gt;crunching numbers&lt;/em&gt;, and more threads than CPU cores just means they fight over the CPU.&lt;/p&gt;
-&lt;p&gt;A nice detail: &lt;code&gt;IO&lt;/code&gt; and &lt;code&gt;Default&lt;/code&gt; share the same underlying threads, so switching between them often costs no real thread hop.&lt;/p&gt;
-&lt;h3&gt;Switching teams with &lt;code&gt;withContext&lt;/code&gt;&lt;/h3&gt;
-&lt;p&gt;This is the pattern you&apos;ll write a thousand times:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;viewModelScope.launch {
-    showLoading()
-
-    val user = withContext(Dispatchers.IO) {
-        api.getUser()
-    }
-
-    val sorted = withContext(Dispatchers.Default) {
-        user.friends.sortedBy { it.name }
-    }
-
-    showUser(user, sorted)
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;The coroutine starts on the main thread and shows the loading state there. &lt;code&gt;withContext(Dispatchers.IO)&lt;/code&gt; moves the network call to the IO team, and when it finishes the code is back on the main thread automatically. &lt;code&gt;withContext(Dispatchers.Default)&lt;/code&gt; does the same for the CPU-heavy sort, then &lt;code&gt;showUser()&lt;/code&gt; runs on the main thread.&lt;/p&gt;
-&lt;p&gt;The main worker says &quot;IO team, fetch this&quot; and goes straight back to painting the flipbook. When IO is done, the result lands back on the main worker&apos;s conveyor belt. The screen never freezes.&lt;/p&gt;
-&lt;blockquote&gt;
-&lt;p&gt;&lt;strong&gt;Rule of thumb: make suspend functions main-safe.&lt;/strong&gt; Whoever writes a &lt;code&gt;suspend&lt;/code&gt; function puts the &lt;code&gt;withContext(Dispatchers.IO)&lt;/code&gt; &lt;em&gt;inside&lt;/em&gt; it, so callers can call it from the main thread without thinking. Retrofit and Room already do this for their suspend functions.&lt;/p&gt;
-&lt;/blockquote&gt;
-&lt;h3&gt;&lt;code&gt;Dispatchers.Main.immediate&lt;/code&gt;&lt;/h3&gt;
-&lt;p&gt;Plain &lt;code&gt;Dispatchers.Main&lt;/code&gt; always puts your task at the back of the conveyor belt, even if you&apos;re already on the main thread. &lt;code&gt;Main.immediate&lt;/code&gt; says &quot;if I&apos;m already on the main thread, just run it now.&quot; That&apos;s why &lt;code&gt;viewModelScope&lt;/code&gt; and &lt;code&gt;lifecycleScope&lt;/code&gt; use &lt;code&gt;Main.immediate&lt;/code&gt; by default.&lt;/p&gt;
-&lt;h2&gt;Part 5: Scopes and structured concurrency, who&apos;s responsible?&lt;/h2&gt;
-&lt;p&gt;Here&apos;s the scary question from Part 2: if you start work to load data and the user leaves the screen, &lt;strong&gt;who stops it?&lt;/strong&gt;&lt;/p&gt;
-&lt;p&gt;Coroutines answer it with &lt;strong&gt;structured concurrency&lt;/strong&gt;: every coroutine belongs to a &lt;strong&gt;scope&lt;/strong&gt;, and coroutines form a family tree.&lt;/p&gt;
-&lt;p&gt;Every coroutine has a parent. Cancel the parent and all of its children are cancelled too. A parent isn&apos;t finished until all of its children have finished, so no work is left running unnoticed.&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/09_scope_and_job.gif&quot; alt=&quot;A parent finishes when all children finish; cancelling the scope cancels them all&quot; /&gt;&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;class ProfileViewModel : ViewModel() {
-    fun load() {
-        viewModelScope.launch {
-            launch { loadUser() }
-            launch { loadPosts() }
-        }
-    }
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;The outer &lt;code&gt;launch&lt;/code&gt; is the parent and the two inner &lt;code&gt;launch&lt;/code&gt; calls are its children. When the user leaves the screen, the ViewModel is cleared, which cancels &lt;code&gt;viewModelScope&lt;/code&gt;, then the parent, then both children, with no extra code.&lt;/p&gt;
-&lt;p&gt;Android gives you ready-made scopes tied to things that have a lifetime:&lt;/p&gt;
-&lt;table&gt;
-&lt;thead&gt;
-&lt;tr&gt;
-&lt;th&gt;Scope&lt;/th&gt;
-&lt;th&gt;Cancelled when&lt;/th&gt;
-&lt;/tr&gt;
-&lt;/thead&gt;
-&lt;tbody&gt;
-&lt;tr&gt;
-&lt;td&gt;&lt;code&gt;viewModelScope&lt;/code&gt;&lt;/td&gt;
-&lt;td&gt;The ViewModel is cleared&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;&lt;code&gt;lifecycleScope&lt;/code&gt;&lt;/td&gt;
-&lt;td&gt;The Activity or Fragment is destroyed&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;&lt;code&gt;rememberCoroutineScope()&lt;/code&gt; (Compose)&lt;/td&gt;
-&lt;td&gt;The composable leaves the composition&lt;/td&gt;
-&lt;/tr&gt;
-&lt;/tbody&gt;
-&lt;/table&gt;
-&lt;blockquote&gt;
-&lt;p&gt;&lt;strong&gt;Avoid &lt;code&gt;GlobalScope&lt;/code&gt;.&lt;/strong&gt; It has no parent and lives as long as the whole app, so nothing will ever cancel it for you. Work started there keeps running after the screen that started it is gone.&lt;/p&gt;
-&lt;/blockquote&gt;
-&lt;h3&gt;CoroutineContext: the coroutine&apos;s ID card&lt;/h3&gt;
-&lt;p&gt;Every coroutine carries a &lt;strong&gt;context&lt;/strong&gt;, a small bag of settings. The four you&apos;ll meet most:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Job:&lt;/strong&gt; its place in the family tree (can it be cancelled, who is its parent).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Dispatcher:&lt;/strong&gt; which team of threads runs it.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;CoroutineName:&lt;/strong&gt; a name for debugging.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;CoroutineExceptionHandler:&lt;/strong&gt; what to do if it fails and nobody catches the exception.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;You combine them with &lt;code&gt;+&lt;/code&gt;, and children inherit their parent&apos;s context unless they override part of it:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineName(&quot;Profile&quot;))
-&lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;Part 6: Job and cancellation&lt;/h2&gt;
-&lt;p&gt;Every &lt;code&gt;launch&lt;/code&gt; returns a &lt;strong&gt;Job&lt;/strong&gt;, a handle to the coroutine and its node in the family tree:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;val job = scope.launch { pollServerForever() }
-
-job.isActive
-job.cancel()
-job.join()
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;job.isActive&lt;/code&gt; tells you whether the coroutine is still running. &lt;code&gt;job.cancel()&lt;/code&gt; asks it to stop, and &lt;code&gt;job.join()&lt;/code&gt; waits until it has fully finished.&lt;/p&gt;
-&lt;h3&gt;Cancellation is cooperative&lt;/h3&gt;
-&lt;p&gt;&lt;code&gt;cancel()&lt;/code&gt; doesn&apos;t kill a coroutine instantly. It politely &lt;em&gt;asks&lt;/em&gt; it to stop, and the coroutine notices at its next &lt;strong&gt;suspension point&lt;/strong&gt; (&lt;code&gt;delay&lt;/code&gt;, &lt;code&gt;withContext&lt;/code&gt;, &lt;code&gt;await&lt;/code&gt; and so on). Code that never suspends never notices:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;scope.launch(Dispatchers.Default) {
-    for (i in 0 until 1_000_000_000) {
-        ensureActive()
-        crunchNumbers(i)
-    }
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;On every pass of the loop, &lt;code&gt;ensureActive()&lt;/code&gt; checks whether the coroutine has been cancelled and stops it there if so. Without that check, the loop would run to the end even after &lt;code&gt;cancel()&lt;/code&gt;.&lt;/p&gt;
-&lt;p&gt;Cancellation is a request, not a forced stop. A coroutine only stops if it checks for that request now and then. Calling &lt;code&gt;ensureActive()&lt;/code&gt;, checking &lt;code&gt;isActive&lt;/code&gt; or calling &lt;code&gt;yield()&lt;/code&gt; is that check.&lt;/p&gt;
-&lt;p&gt;If you need to run cleanup that itself suspends after cancellation (closing a connection, saving a draft), wrap it in &lt;code&gt;withContext(NonCancellable) { ... }&lt;/code&gt; inside a &lt;code&gt;finally&lt;/code&gt; block.&lt;/p&gt;
-&lt;h3&gt;The &lt;code&gt;CancellationException&lt;/code&gt; trap&lt;/h3&gt;
-&lt;p&gt;Cancellation works by throwing a special &lt;code&gt;CancellationException&lt;/code&gt; at the suspension point. If you catch every exception, you swallow the cancellation and your coroutine keeps running after it should have stopped:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;try { api.getUser() } catch (e: Exception) { showError(e) }
-
-try {
-    api.getUser()
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    showError(e)
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;The first version is wrong: catching &lt;code&gt;Exception&lt;/code&gt; also catches &lt;code&gt;CancellationException&lt;/code&gt;, so the coroutine never learns it was cancelled. The second version is right: it rethrows &lt;code&gt;CancellationException&lt;/code&gt; first and only shows an error for real failures.&lt;/p&gt;
-&lt;p&gt;The same trap hides in &lt;code&gt;runCatching { }&lt;/code&gt; around suspend calls: it catches &lt;code&gt;CancellationException&lt;/code&gt; too.&lt;/p&gt;
-&lt;h2&gt;Part 7: Job vs SupervisorJob, what happens when a child fails?&lt;/h2&gt;
-&lt;p&gt;This is the part that confuses almost everyone, and the answer is one rule.&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;flowchart TB
-    subgraph J[&quot;Job: one failure cancels the whole family&quot;]
-        JP[&quot;Parent: Job&amp;lt;br/&amp;gt;fails too&quot;]
-        JP --- JU[&quot;loadUser&amp;lt;br/&amp;gt;cancelled&quot;]
-        JP --- JPo[&quot;loadPosts&amp;lt;br/&amp;gt;throws&quot;]
-        JP --- JF[&quot;loadFriends&amp;lt;br/&amp;gt;cancelled&quot;]
-    end
-    subgraph S[&quot;SupervisorJob: the failure stays with one child&quot;]
-        SP[&quot;Parent: SupervisorJob&amp;lt;br/&amp;gt;unaffected&quot;]
-        SP --- SU[&quot;loadUser&amp;lt;br/&amp;gt;keeps running&quot;]
-        SP --- SPo[&quot;loadPosts&amp;lt;br/&amp;gt;throws&quot;]
-        SP --- SF[&quot;loadFriends&amp;lt;br/&amp;gt;keeps running&quot;]
-    end
-    classDef failed fill:#3a1d1d,stroke:#d14343,color:#f5d5d5
-    classDef cancelled fill:#3a2f15,stroke:#e0a100,color:#f5e6c4
-    classDef ok fill:#163220,stroke:#2e9e44,color:#cdebd3
-    class JP,JPo,SPo failed
-    class JU,JF cancelled
-    class SU,SF ok
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;With a regular Job, one child&apos;s failure cancels its siblings and its parent. With a SupervisorJob, only the child that threw fails.&lt;/p&gt;
-&lt;h3&gt;Regular &lt;code&gt;Job&lt;/code&gt;: one fails, everyone fails&lt;/h3&gt;
-&lt;p&gt;With a normal &lt;code&gt;Job&lt;/code&gt;, when one child throws:&lt;/p&gt;
-&lt;ol&gt;
-&lt;li&gt;That child fails.&lt;/li&gt;
-&lt;li&gt;It tells its parent, &quot;I failed.&quot;&lt;/li&gt;
-&lt;li&gt;The parent cancels all its other children.&lt;/li&gt;
-&lt;li&gt;The parent fails too and tells &lt;em&gt;its&lt;/em&gt; parent, all the way up the tree.&lt;/li&gt;
-&lt;/ol&gt;
-&lt;p&gt;The children share one fate. If any one of them fails, the parent cancels the rest and fails too.&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;val scope = CoroutineScope(Job())
-
-scope.launch {
-    launch { loadUser() }
-    launch { throw IOException(&quot;Posts failed&quot;) }
-    launch { loadFriends() }
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;The second child throws an &lt;code&gt;IOException&lt;/code&gt;. That failure cancels its siblings, &lt;code&gt;loadUser()&lt;/code&gt; and &lt;code&gt;loadFriends()&lt;/code&gt;, then fails the parent, and the scope is dead: it can&apos;t start new work.&lt;/p&gt;
-&lt;p&gt;That&apos;s what you &lt;strong&gt;want&lt;/strong&gt; when tasks depend on each other. If you need the user &lt;em&gt;and&lt;/em&gt; their posts to build one screen, there&apos;s no point carrying on when one has failed.&lt;/p&gt;
-&lt;h3&gt;&lt;code&gt;SupervisorJob&lt;/code&gt;: one fails, the others carry on&lt;/h3&gt;
-&lt;p&gt;A &lt;code&gt;SupervisorJob&lt;/code&gt; changes one rule: &lt;strong&gt;a child&apos;s failure doesn&apos;t cancel its siblings or its parent.&lt;/strong&gt;&lt;/p&gt;
-&lt;p&gt;Each child succeeds or fails on its own. One failure doesn&apos;t affect the others.&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-
-scope.launch { loadUser() }
-scope.launch { throw IOException(&quot;Posts failed&quot;) }
-scope.launch { loadFriends() }
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Again the second coroutine throws, but this time it fails alone. &lt;code&gt;loadUser()&lt;/code&gt; and &lt;code&gt;loadFriends()&lt;/code&gt; keep running, and the scope stays usable.&lt;/p&gt;
-&lt;p&gt;Use it for &lt;strong&gt;independent&lt;/strong&gt; tasks, like separate widgets on a dashboard. This is exactly why &lt;code&gt;viewModelScope&lt;/code&gt; and &lt;code&gt;lifecycleScope&lt;/code&gt; are built on a &lt;code&gt;SupervisorJob&lt;/code&gt;: one failed request shouldn&apos;t kill your whole ViewModel.&lt;/p&gt;
-&lt;blockquote&gt;
-&lt;p&gt;&lt;strong&gt;&quot;Doesn&apos;t affect siblings&quot; doesn&apos;t mean &quot;the exception disappears.&quot;&lt;/strong&gt; The failed child still has to handle its exception, with try/catch or a &lt;code&gt;CoroutineExceptionHandler&lt;/code&gt;. Otherwise, on Android, the app still crashes.&lt;/p&gt;
-&lt;/blockquote&gt;
-&lt;h3&gt;The most common &lt;code&gt;SupervisorJob&lt;/code&gt; mistake&lt;/h3&gt;
-&lt;pre&gt;&lt;code&gt;scope.launch(SupervisorJob()) {
-    launch { throw Exception() }
-    launch { loadFriends() }
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;This looks supervised, but it isn&apos;t: the first child&apos;s exception still cancels its sibling.&lt;/p&gt;
-&lt;p&gt;The &lt;code&gt;SupervisorJob()&lt;/code&gt; you passed becomes the parent of the &lt;em&gt;outer&lt;/em&gt; &lt;code&gt;launch&lt;/code&gt;, not of the inner ones. The outer &lt;code&gt;launch&lt;/code&gt; creates its own regular &lt;code&gt;Job&lt;/code&gt; for its body, and the two inner children belong to that. Worse, you&apos;ve cut this coroutine out of &lt;code&gt;scope&lt;/code&gt;&apos;s family tree, so cancelling &lt;code&gt;scope&lt;/code&gt; no longer cancels it.&lt;/p&gt;
-&lt;p&gt;The fix is &lt;code&gt;supervisorScope&lt;/code&gt;:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;scope.launch {
-    supervisorScope {
-        launch { throw Exception() }
-        launch { loadFriends() }
-    }
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Inside &lt;code&gt;supervisorScope&lt;/code&gt;, the first child fails alone, so handle its exception there. &lt;code&gt;loadFriends()&lt;/code&gt; keeps running.&lt;/p&gt;
-&lt;p&gt;&lt;code&gt;coroutineScope { }&lt;/code&gt; and &lt;code&gt;supervisorScope { }&lt;/code&gt; are the &lt;code&gt;Job&lt;/code&gt; and &lt;code&gt;SupervisorJob&lt;/code&gt; versions of the same thing: a mini scope that waits for all its children to finish.&lt;/p&gt;
-&lt;table&gt;
-&lt;thead&gt;
-&lt;tr&gt;
-&lt;th&gt;&lt;/th&gt;
-&lt;th&gt;&lt;code&gt;Job&lt;/code&gt; / &lt;code&gt;coroutineScope&lt;/code&gt;&lt;/th&gt;
-&lt;th&gt;&lt;code&gt;SupervisorJob&lt;/code&gt; / &lt;code&gt;supervisorScope&lt;/code&gt;&lt;/th&gt;
-&lt;/tr&gt;
-&lt;/thead&gt;
-&lt;tbody&gt;
-&lt;tr&gt;
-&lt;td&gt;A child fails: siblings&lt;/td&gt;
-&lt;td&gt;Cancelled&lt;/td&gt;
-&lt;td&gt;Keep running&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;A child fails: parent&lt;/td&gt;
-&lt;td&gt;Fails too&lt;/td&gt;
-&lt;td&gt;Unaffected&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Use when&lt;/td&gt;
-&lt;td&gt;Tasks depend on each other (all or nothing)&lt;/td&gt;
-&lt;td&gt;Tasks are independent&lt;/td&gt;
-&lt;/tr&gt;
-&lt;tr&gt;
-&lt;td&gt;Example&lt;/td&gt;
-&lt;td&gt;Load user and posts to build one screen&lt;/td&gt;
-&lt;td&gt;Separate dashboard widgets&lt;/td&gt;
-&lt;/tr&gt;
-&lt;/tbody&gt;
-&lt;/table&gt;
-&lt;h2&gt;Part 8: Where do exceptions actually go?&lt;/h2&gt;
-&lt;p&gt;&lt;code&gt;launch&lt;/code&gt; and &lt;code&gt;async&lt;/code&gt; treat failures differently:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;launch&lt;/code&gt;&lt;/strong&gt; reports its exception as soon as it fails, and the exception travels up the family tree. Catch it &lt;em&gt;inside&lt;/em&gt; the coroutine with try/catch, or let a &lt;code&gt;CoroutineExceptionHandler&lt;/code&gt; log it. A handler only takes effect on a &lt;strong&gt;root&lt;/strong&gt; coroutine (or a direct child of a supervisor); one installed on an inner child is ignored.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;async&lt;/code&gt;&lt;/strong&gt; stores its exception and rethrows it when you call &lt;code&gt;await()&lt;/code&gt;. But in a regular &lt;code&gt;Job&lt;/code&gt; tree, a failed &lt;code&gt;async&lt;/code&gt; &lt;strong&gt;still cancels its parent&lt;/strong&gt; straight away, even if you wrap &lt;code&gt;await()&lt;/code&gt; in try/catch.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;So when you want to run requests in parallel and handle a failure yourself, wrap them in their own scope and catch around &lt;em&gt;that&lt;/em&gt;:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;viewModelScope.launch {
-    try {
-        val (user, posts) = coroutineScope {
-            val user = async { api.getUser() }
-            val posts = async { api.getPosts() }
-            user.await() to posts.await()
-        }
-        showContent(user, posts)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        showError(e)
-    }
-}
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;coroutineScope&lt;/code&gt; rethrows its children&apos;s failure to whoever called it, so the try/catch sees it and &lt;code&gt;viewModelScope&lt;/code&gt; stays healthy.&lt;/p&gt;
-&lt;p&gt;And a last-resort logger for a scope you own:&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;val handler = CoroutineExceptionHandler { _, e -&amp;gt; Log.e(&quot;Sync&quot;, &quot;Unhandled&quot;, e) }
-val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + handler)
-
-scope.launch { syncContacts() }
-&lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;CoroutineExceptionHandler&lt;/code&gt; catches any failure nobody else handled. Because it is part of the scope, a failure in &lt;code&gt;syncContacts()&lt;/code&gt; is logged instead of crashing the app.&lt;/p&gt;
-&lt;h2&gt;Putting it all together&lt;/h2&gt;
-&lt;p&gt;Back to the apartment one last time:&lt;/p&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Process:&lt;/strong&gt; your apartment, with its own memory.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Main thread:&lt;/strong&gt; the one worker who paints the flipbook every 16 ms. Never make them wait.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Thread:&lt;/strong&gt; another worker. Useful, but expensive, and it blocks while waiting.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Coroutine:&lt;/strong&gt; a task with a sticky note. It can pause, free its worker and resume later.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Dispatcher:&lt;/strong&gt; the manager who picks the team: Main for UI, IO for waiting, Default for crunching.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Scope:&lt;/strong&gt; the family a task belongs to, so it&apos;s cleaned up when the screen goes away.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Job:&lt;/strong&gt; the task&apos;s place in the family tree; lets you cancel it or wait for it.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Job vs SupervisorJob:&lt;/strong&gt; group project (one fails, all fail) vs individual homework (failures stay contained).&lt;/li&gt;
-&lt;/ul&gt;
-&lt;p&gt;Five rules to take with you:&lt;/p&gt;
-&lt;ol&gt;
-&lt;li&gt;Never block the main thread. Move slow work with &lt;code&gt;withContext&lt;/code&gt;.&lt;/li&gt;
-&lt;li&gt;Make your suspend functions main-safe.&lt;/li&gt;
-&lt;li&gt;Launch from a lifecycle-aware scope, never &lt;code&gt;GlobalScope&lt;/code&gt;.&lt;/li&gt;
-&lt;li&gt;Never swallow &lt;code&gt;CancellationException&lt;/code&gt;.&lt;/li&gt;
-&lt;li&gt;Use &lt;code&gt;supervisorScope&lt;/code&gt; for independent work, &lt;code&gt;coroutineScope&lt;/code&gt; for all-or-nothing work. Don&apos;t pass &lt;code&gt;SupervisorJob()&lt;/code&gt; to &lt;code&gt;launch&lt;/code&gt;.&lt;/li&gt;
-&lt;/ol&gt;
-&lt;h3&gt;What&apos;s next&lt;/h3&gt;
-&lt;p&gt;Remember that every worker shares the same apartment? When two coroutines on different threads change the same variable at the same time, you get race conditions. The next article covers shared mutable state: what goes wrong, and how &lt;code&gt;Mutex&lt;/code&gt;, atomics and &lt;code&gt;StateFlow&lt;/code&gt; fix it.&lt;/p&gt;
-</content:encoded><category>kotlin</category><category>android</category><category>concurrency</category><category>coroutines</category></item><item><title>Flutter Internals: A Deep Dive</title><link>https://demola.dev/writing/flutter-internals-deep-dive</link><guid isPermaLink="true">https://demola.dev/writing/flutter-internals-deep-dive</guid><description>Everything that happens between runApp() and pixels on the glass: the widget, element and render trees, how setState schedules a frame, layout by constraints, painting into layers, the engine&apos;s threads, Impeller, isolates and platform channels.</description><pubDate>Wed, 09 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;Most Flutter developers can build a screen in an afternoon. Far fewer can explain why a &lt;code&gt;const&lt;/code&gt; constructor makes a rebuild cheaper, why a list loses its state when you reorder it, or why an animation janks even though your &lt;code&gt;build()&lt;/code&gt; method is tiny.&lt;/p&gt;
+</content:encoded><category>system-design</category><category>networking</category><category>http</category><category>performance</category></item><item><title>Flutter Internals: A Deep Dive</title><link>https://demola.dev/writing/flutter-internals-deep-dive</link><guid isPermaLink="true">https://demola.dev/writing/flutter-internals-deep-dive</guid><description>Everything that happens between runApp() and pixels on the glass: the widget, element and render trees, how setState schedules a frame, layout by constraints, painting into layers, the engine&apos;s threads, Impeller, isolates and platform channels.</description><pubDate>Wed, 09 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;Most Flutter developers can build a screen in an afternoon. Far fewer can explain why a &lt;code&gt;const&lt;/code&gt; constructor makes a rebuild cheaper, why a list loses its state when you reorder it, or why an animation janks even though your &lt;code&gt;build()&lt;/code&gt; method is tiny.&lt;/p&gt;
 &lt;p&gt;All of those questions have the same answer: you need to know what Flutter does with your widgets after &lt;code&gt;build()&lt;/code&gt; returns. This article follows a frame from &lt;code&gt;runApp()&lt;/code&gt; all the way to pixels on the screen, one layer at a time.&lt;/p&gt;
 &lt;p&gt;We&apos;ll use one picture throughout. Flutter is a &lt;strong&gt;construction company&lt;/strong&gt; building a house that gets redesigned sixty times a second.&lt;/p&gt;
 &lt;table&gt;
@@ -1452,7 +992,467 @@ final level = await channel.invokeMethod&amp;lt;int&amp;gt;(&apos;getBatteryLeve
 &lt;/ol&gt;
 &lt;h3&gt;What&apos;s next&lt;/h3&gt;
 &lt;p&gt;Everything here happens inside one isolate. The next article goes deeper into &lt;strong&gt;state management under the hood&lt;/strong&gt;: how &lt;code&gt;ChangeNotifier&lt;/code&gt;, &lt;code&gt;Provider&lt;/code&gt; and Riverpod sit on top of the element tree and &lt;code&gt;InheritedWidget&lt;/code&gt;, and why some of them rebuild far less than others.&lt;/p&gt;
-</content:encoded><category>flutter</category><category>dart</category><category>internals</category><category>performance</category></item><item><title>Building A Synchronous Native Key-Value Database for Flutter + Rust</title><link>https://demola.dev/writing/building-rodinia-synchronous-kv-database-flutter-rust</link><guid isPermaLink="true">https://demola.dev/writing/building-rodinia-synchronous-kv-database-flutter-rust</guid><description>Rodinia is a Redis-inspired key-value store for Flutter with a Rust engine: synchronous reads, an append-only log with crash recovery, a Dart-side LRU cache, per-key encryption and watch(), benchmarked against Hive, get_storage, shared_preferences and sqflite.</description><pubDate>Sun, 15 Nov 2026 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Overview&lt;/h2&gt;
+</content:encoded><category>flutter</category><category>dart</category><category>internals</category><category>performance</category></item><item><title>Master Concurrency in Kotlin: The Fundamentals</title><link>https://demola.dev/writing/master-concurrency-kotlin-fundamentals</link><guid isPermaLink="true">https://demola.dev/writing/master-concurrency-kotlin-fundamentals</guid><description>From how Android runs your app and draws each frame, up to coroutines, dispatchers, scopes, Job vs SupervisorJob and exception handling, explained with one apartment-building analogy you won&apos;t forget.</description><pubDate>Wed, 09 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;Concurrency is one of those concepts that looks deceptively complicated until you actually take the time to understand what it is. Most tutorials jump straight to &lt;code&gt;launch&lt;/code&gt; and &lt;code&gt;async&lt;/code&gt;, and you end up memorising APIs without knowing what problem they solve.&lt;/p&gt;
+&lt;p&gt;This article goes the other way. We start with how the operating system actually runs your app and draws its screen, because once you see that, the need for concurrency becomes obvious. Then we build up, one piece at a time, to coroutines, dispatchers, scopes, jobs, &lt;code&gt;SupervisorJob&lt;/code&gt; and exception handling.&lt;/p&gt;
+&lt;p&gt;Throughout, we&apos;ll use one picture and keep coming back to it:&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Real thing&lt;/th&gt;
+&lt;th&gt;Real World Illustrations&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;Process&lt;/td&gt;
+&lt;td&gt;Your apartment&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Thread&lt;/td&gt;
+&lt;td&gt;A worker living in the apartment&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Main thread&lt;/td&gt;
+&lt;td&gt;The one worker who paints the screen&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;MessageQueue&lt;/td&gt;
+&lt;td&gt;The worker&apos;s conveyor belt of tasks&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Frame&lt;/td&gt;
+&lt;td&gt;One page of a flipbook&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Coroutine&lt;/td&gt;
+&lt;td&gt;A task with a sticky note that says where to resume&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Dispatcher&lt;/td&gt;
+&lt;td&gt;The manager who picks which team of workers runs a task&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Scope and Job&lt;/td&gt;
+&lt;td&gt;The family a task belongs to&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;If you remember the table, you&apos;ll remember the article.&lt;/p&gt;
+&lt;h2&gt;Part 1: How an Android app actually runs&lt;/h2&gt;
+&lt;p&gt;Before we talk about doing many things at once, we need to know who is doing the work in the first place.&lt;/p&gt;
+&lt;h3&gt;Your app is a process&lt;/h3&gt;
+&lt;p&gt;When you tap your app&apos;s icon, Android (which runs on Linux) creates a &lt;strong&gt;process&lt;/strong&gt; for it.&lt;/p&gt;
+&lt;p&gt;The phone is a big apartment building. Every app gets its own apartment: its own rooms, its own furniture (memory), its own front door. Instagram can&apos;t walk into your apartment and move your couch. The building manager (the OS) hands out apartments and decides who gets electricity and water (CPU time and memory).&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/01_process.gif&quot; alt=&quot;Each app gets its own apartment: its own rooms and memory&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Under the hood, Android starts every app by &lt;em&gt;forking&lt;/em&gt; a pre-warmed process called &lt;strong&gt;Zygote&lt;/strong&gt;, which already has the Android runtime (ART) and common framework classes loaded. That&apos;s why apps start faster than they would from scratch.&lt;/p&gt;
+&lt;h3&gt;Inside the process live threads&lt;/h3&gt;
+&lt;p&gt;An empty apartment gets nothing done. Someone has to do the work, and that someone is a &lt;strong&gt;thread&lt;/strong&gt;: a sequence of instructions the CPU runs one after another.&lt;/p&gt;
+&lt;p&gt;A thread is a worker in your apartment with a to-do list. They do one thing at a time, in order. When your process is created, you get exactly &lt;strong&gt;one worker to start with: the main thread&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;A process can have many threads, and they all &lt;strong&gt;share the same apartment (memory)&lt;/strong&gt;. Remember that. It&apos;s the source of most concurrency bugs.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/02_threads.gif&quot; alt=&quot;Threads are workers inside the process, each doing its own job&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;The main thread is a worker stuck in a loop&lt;/h3&gt;
+&lt;p&gt;When your app starts, Android calls &lt;code&gt;ActivityThread.main()&lt;/code&gt;. Simplified, it looks like this:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;fun main() {
+    Looper.prepareMainLooper()
+    Looper.loop()
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;Looper.prepareMainLooper()&lt;/code&gt; gives the main thread its to-do list, the &lt;code&gt;MessageQueue&lt;/code&gt;. Once the app is set up, &lt;code&gt;Looper.loop()&lt;/code&gt; starts working through that list and never returns.&lt;/p&gt;
+&lt;p&gt;And &lt;code&gt;Looper.loop()&lt;/code&gt; is essentially:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;while (true) {
+    val message = messageQueue.next()
+    message.handle()
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;messageQueue.next()&lt;/code&gt; waits until a task is on the queue and hands it over. &lt;code&gt;message.handle()&lt;/code&gt; runs it, and the loop goes back for the next one, forever.&lt;/p&gt;
+&lt;p&gt;The main thread stands next to a conveyor belt (the &lt;strong&gt;MessageQueue&lt;/strong&gt;). Tasks roll down it: &quot;the user tapped a button&quot;, &quot;start this Activity&quot;, &quot;draw the screen&quot;. The worker picks up one task, finishes it, picks up the next. Forever.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/04_message_queue.gif&quot; alt=&quot;The main thread takes one task off the MessageQueue, finishes it, then takes the next&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Every &lt;code&gt;onCreate()&lt;/code&gt;, every click listener, every Compose recomposition is a task on that belt, handled by that &lt;strong&gt;one&lt;/strong&gt; worker.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/03_main_thread.gif&quot; alt=&quot;The main thread repaints the screen, one frame about every 16 ms&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;How the screen gets drawn&lt;/h3&gt;
+&lt;p&gt;Your screen isn&apos;t a still picture. It&apos;s a &lt;strong&gt;flipbook&lt;/strong&gt;. On a 60 Hz display it shows 60 new pages every second, so your app has about &lt;strong&gt;16 ms&lt;/strong&gt; to prepare each one. On a 120 Hz display, about &lt;strong&gt;8 ms&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;Each frame goes through the same steps:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;VSYNC.&lt;/strong&gt; The display hardware signals: &quot;new page coming, get it ready.&quot;&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Choreographer.&lt;/strong&gt; This Android class hears the signal and puts a &quot;draw the next frame&quot; task on the main thread&apos;s conveyor belt.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Main thread.&lt;/strong&gt; It handles input, runs animations, then measures, lays out and records the drawing (in Compose: composition, layout, drawing).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;RenderThread.&lt;/strong&gt; A separate thread takes those recorded instructions and talks to the GPU to put real pixels on screen.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;The display is a drummer. Every 16 ms it hits the drum, &lt;em&gt;boom&lt;/em&gt;, and the main-thread worker has to paint the next flipbook page before the next &lt;em&gt;boom&lt;/em&gt;.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/05_frame_drawn.gif&quot; alt=&quot;VSYNC, Choreographer, main thread, RenderThread: one frame per beat&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;What happens when the worker is busy&lt;/h3&gt;
+&lt;p&gt;The main thread does &lt;strong&gt;one thing at a time&lt;/strong&gt;. Now imagine this click listener:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;button.setOnClickListener {
+    val data = downloadHugeFile()
+    textView.text = data
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;downloadHugeFile()&lt;/code&gt; takes about 3 seconds, and because it runs inside the click listener, it runs on the main thread. The screen only updates once it returns and &lt;code&gt;textView.text = data&lt;/code&gt; runs.&lt;/p&gt;
+&lt;p&gt;The worker picks up &quot;button clicked&quot; and starts downloading. The drummer hits &lt;em&gt;boom&lt;/em&gt;, and nobody paints. &lt;em&gt;Boom&lt;/em&gt;, still nobody. Taps pile up on the belt, unhandled.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;A few missed frames is &lt;strong&gt;jank&lt;/strong&gt;: stutters and frozen animations.&lt;/li&gt;
+&lt;li&gt;If the main thread doesn&apos;t respond to input for about &lt;strong&gt;5 seconds&lt;/strong&gt;, Android shows the &quot;App isn&apos;t responding&quot; dialog. That&apos;s an &lt;strong&gt;ANR&lt;/strong&gt;, and Google Play tracks how often your app causes them.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The only person whose job is painting the flipbook has gone out to buy milk. Nobody paints, so the movie stops.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/06_main_thread_blocked.gif&quot; alt=&quot;A slow download on the main thread: taps pile up and the app ends in an ANR&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;The main thread has one job nobody else can do: &lt;strong&gt;keep the UI alive&lt;/strong&gt;. It must never wait on slow things like network calls, file and database access, or heavy calculations (parsing big JSON, processing images). The obvious fix is to hire more workers.&lt;/p&gt;
+&lt;h2&gt;Part 2: Why plain threads aren&apos;t enough&lt;/h2&gt;
+&lt;p&gt;The classic fix is to start a new thread for slow work and post the result back to the main thread:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;Thread {
+    val data = downloadHugeFile()
+    runOnUiThread { textView.text = data }
+}.start()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The download now runs on a new background &lt;code&gt;Thread&lt;/code&gt;, so the main thread stays free. &lt;code&gt;runOnUiThread { }&lt;/code&gt; hands the result back to the main thread, because only the main thread may touch views.&lt;/p&gt;
+&lt;p&gt;It works, but threads come with three problems:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;They&apos;re expensive.&lt;/strong&gt; Each thread gets its own stack of memory, typically around 1 MB on Android. Ten thousand of them would exhaust your app&apos;s memory.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;They&apos;re wasteful.&lt;/strong&gt; A thread waiting on the network just stands there doing nothing, yet it still holds that memory.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;They&apos;re hard to coordinate.&lt;/strong&gt; Getting results back, cancelling work when the user leaves the screen, combining two requests and handling errors all turn into callback spaghetti. Forget to cancel, and the thread updates a screen that no longer exists.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Hiring a new worker for every errand is expensive, and most of them spend their day standing by the door waiting for a delivery. What we want is fewer workers who never stand around waiting. That&apos;s exactly what coroutines give us.&lt;/p&gt;
+&lt;h2&gt;Part 3: Coroutines, workers who don&apos;t stand around waiting&lt;/h2&gt;
+&lt;p&gt;A worker is making soup, and the recipe says &quot;boil for 10 minutes.&quot; A &lt;em&gt;thread&lt;/em&gt; stands by the pot staring at it for 10 minutes. A &lt;em&gt;coroutine&lt;/em&gt; sticks a note on the pot, &quot;I was at step 4, come back when it boils&quot;, and goes off to do something else. When the pot boils, any free worker reads the note and carries on from step 4.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/07_blocking_vs_suspending.gif&quot; alt=&quot;Blocking waits and does nothing; suspending does other work and resumes when ready&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;A coroutine is &lt;strong&gt;a task that can pause itself without blocking the thread it runs on&lt;/strong&gt;. Pausing is called &lt;strong&gt;suspending&lt;/strong&gt;, and the sticky note is a &lt;strong&gt;continuation&lt;/strong&gt;.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;suspend fun loadUser(): User {
+    val response = api.getUser()
+    return response.toUser()
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;When &lt;code&gt;api.getUser()&lt;/code&gt; starts the network call, the function suspends and the thread is free for other work. When the data arrives, the function resumes on the next line and returns &lt;code&gt;response.toUser()&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;The &lt;code&gt;suspend&lt;/code&gt; keyword tells the compiler &quot;this function may pause.&quot; The compiler then rewrites it into a state machine and quietly adds a &lt;code&gt;Continuation&lt;/code&gt; parameter: the sticky note that remembers which step you were on and what your local variables held.&lt;/p&gt;
+&lt;p&gt;Because a suspended coroutine is just a small object, not a thread, you can run huge numbers of them on a handful of threads:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;runBlocking {
+    repeat(100_000) {
+        launch {
+            delay(1_000)
+            print(&quot;.&quot;)
+        }
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;This starts 100,000 coroutines that each wait one second and print a dot. &lt;code&gt;delay()&lt;/code&gt; suspends the coroutine without holding a thread, so all of them share a handful of threads.&lt;/p&gt;
+&lt;p&gt;Try that with 100,000 threads and your app falls over.&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;&lt;code&gt;delay()&lt;/code&gt; vs &lt;code&gt;Thread.sleep()&lt;/code&gt;.&lt;/strong&gt; &lt;code&gt;delay()&lt;/code&gt; suspends: the worker leaves the pot and does other work. &lt;code&gt;Thread.sleep()&lt;/code&gt; blocks: the worker falls asleep next to the pot and nobody else can use them. Never call &lt;code&gt;Thread.sleep()&lt;/code&gt; inside a coroutine.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h3&gt;Starting a coroutine: &lt;code&gt;launch&lt;/code&gt; and &lt;code&gt;async&lt;/code&gt;&lt;/h3&gt;
+&lt;p&gt;You can only call a &lt;code&gt;suspend&lt;/code&gt; function from another &lt;code&gt;suspend&lt;/code&gt; function or from inside a coroutine. To start one, you use a &lt;strong&gt;coroutine builder&lt;/strong&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;scope.launch {
+    saveToDatabase(user)
+}
+
+val user = scope.async { api.getUser() }
+val posts = scope.async { api.getPosts() }
+show(user.await(), posts.await())
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;launch&lt;/code&gt; is fire and forget: it starts work you don&apos;t need an answer from and returns a &lt;code&gt;Job&lt;/code&gt;, not a result. &lt;code&gt;async&lt;/code&gt; starts work that produces a value and returns a &lt;code&gt;Deferred&amp;lt;T&amp;gt;&lt;/code&gt;, and &lt;code&gt;await()&lt;/code&gt; is where you wait to collect it. Both requests here start at once, so they run at the same time and &lt;code&gt;show()&lt;/code&gt; gets both results.&lt;/p&gt;
+&lt;h2&gt;Part 4: Dispatchers, which team does the job?&lt;/h2&gt;
+&lt;p&gt;When a coroutine isn&apos;t paused, it still needs a thread to run on. The &lt;strong&gt;dispatcher&lt;/strong&gt; decides which thread, or pool of threads, that is.&lt;/p&gt;
+&lt;p&gt;The apartment now has teams of workers, each good at different jobs. The dispatcher is the manager who says &quot;you, go to that team.&quot;&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/08_dispatchers.gif&quot; alt=&quot;The dispatcher sends each task to the right team: Main, IO or Default&quot; /&gt;&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Dispatcher&lt;/th&gt;
+&lt;th&gt;Who&apos;s on the team&lt;/th&gt;
+&lt;th&gt;Use it for&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;Dispatchers.Main&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;The one main thread&lt;/td&gt;
+&lt;td&gt;Updating UI, small quick work&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;Dispatchers.IO&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;A large pool: 64 threads, or the number of CPU cores if that&apos;s higher&lt;/td&gt;
+&lt;td&gt;Waiting on things: network, disk, database&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;Dispatchers.Default&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;One thread per CPU core, at least 2&lt;/td&gt;
+&lt;td&gt;Heavy thinking: sorting, parsing JSON, image processing&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;Dispatchers.Unconfined&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;Whoever happens to be there&lt;/td&gt;
+&lt;td&gt;Almost never; tests and special cases&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;Why is IO&apos;s team so big and Default&apos;s so small? IO workers spend most of their time &lt;em&gt;waiting&lt;/em&gt; on a server or a disk, so many can wait at once without overloading the CPU. Default workers are &lt;em&gt;crunching numbers&lt;/em&gt;, and more threads than CPU cores just means they fight over the CPU.&lt;/p&gt;
+&lt;p&gt;A nice detail: &lt;code&gt;IO&lt;/code&gt; and &lt;code&gt;Default&lt;/code&gt; share the same underlying threads, so switching between them often costs no real thread hop.&lt;/p&gt;
+&lt;h3&gt;Switching teams with &lt;code&gt;withContext&lt;/code&gt;&lt;/h3&gt;
+&lt;p&gt;This is the pattern you&apos;ll write a thousand times:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;viewModelScope.launch {
+    showLoading()
+
+    val user = withContext(Dispatchers.IO) {
+        api.getUser()
+    }
+
+    val sorted = withContext(Dispatchers.Default) {
+        user.friends.sortedBy { it.name }
+    }
+
+    showUser(user, sorted)
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The coroutine starts on the main thread and shows the loading state there. &lt;code&gt;withContext(Dispatchers.IO)&lt;/code&gt; moves the network call to the IO team, and when it finishes the code is back on the main thread automatically. &lt;code&gt;withContext(Dispatchers.Default)&lt;/code&gt; does the same for the CPU-heavy sort, then &lt;code&gt;showUser()&lt;/code&gt; runs on the main thread.&lt;/p&gt;
+&lt;p&gt;The main worker says &quot;IO team, fetch this&quot; and goes straight back to painting the flipbook. When IO is done, the result lands back on the main worker&apos;s conveyor belt. The screen never freezes.&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;Rule of thumb: make suspend functions main-safe.&lt;/strong&gt; Whoever writes a &lt;code&gt;suspend&lt;/code&gt; function puts the &lt;code&gt;withContext(Dispatchers.IO)&lt;/code&gt; &lt;em&gt;inside&lt;/em&gt; it, so callers can call it from the main thread without thinking. Retrofit and Room already do this for their suspend functions.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h3&gt;&lt;code&gt;Dispatchers.Main.immediate&lt;/code&gt;&lt;/h3&gt;
+&lt;p&gt;Plain &lt;code&gt;Dispatchers.Main&lt;/code&gt; always puts your task at the back of the conveyor belt, even if you&apos;re already on the main thread. &lt;code&gt;Main.immediate&lt;/code&gt; says &quot;if I&apos;m already on the main thread, just run it now.&quot; That&apos;s why &lt;code&gt;viewModelScope&lt;/code&gt; and &lt;code&gt;lifecycleScope&lt;/code&gt; use &lt;code&gt;Main.immediate&lt;/code&gt; by default.&lt;/p&gt;
+&lt;h2&gt;Part 5: Scopes and structured concurrency, who&apos;s responsible?&lt;/h2&gt;
+&lt;p&gt;Here&apos;s the scary question from Part 2: if you start work to load data and the user leaves the screen, &lt;strong&gt;who stops it?&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Coroutines answer it with &lt;strong&gt;structured concurrency&lt;/strong&gt;: every coroutine belongs to a &lt;strong&gt;scope&lt;/strong&gt;, and coroutines form a family tree.&lt;/p&gt;
+&lt;p&gt;Every coroutine has a parent. Cancel the parent and all of its children are cancelled too. A parent isn&apos;t finished until all of its children have finished, so no work is left running unnoticed.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://demola.dev/writing/kotlin-concurrency/09_scope_and_job.gif&quot; alt=&quot;A parent finishes when all children finish; cancelling the scope cancels them all&quot; /&gt;&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;class ProfileViewModel : ViewModel() {
+    fun load() {
+        viewModelScope.launch {
+            launch { loadUser() }
+            launch { loadPosts() }
+        }
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The outer &lt;code&gt;launch&lt;/code&gt; is the parent and the two inner &lt;code&gt;launch&lt;/code&gt; calls are its children. When the user leaves the screen, the ViewModel is cleared, which cancels &lt;code&gt;viewModelScope&lt;/code&gt;, then the parent, then both children, with no extra code.&lt;/p&gt;
+&lt;p&gt;Android gives you ready-made scopes tied to things that have a lifetime:&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Scope&lt;/th&gt;
+&lt;th&gt;Cancelled when&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;viewModelScope&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;The ViewModel is cleared&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;lifecycleScope&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;The Activity or Fragment is destroyed&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;rememberCoroutineScope()&lt;/code&gt; (Compose)&lt;/td&gt;
+&lt;td&gt;The composable leaves the composition&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;Avoid &lt;code&gt;GlobalScope&lt;/code&gt;.&lt;/strong&gt; It has no parent and lives as long as the whole app, so nothing will ever cancel it for you. Work started there keeps running after the screen that started it is gone.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h3&gt;CoroutineContext: the coroutine&apos;s ID card&lt;/h3&gt;
+&lt;p&gt;Every coroutine carries a &lt;strong&gt;context&lt;/strong&gt;, a small bag of settings. The four you&apos;ll meet most:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Job:&lt;/strong&gt; its place in the family tree (can it be cancelled, who is its parent).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Dispatcher:&lt;/strong&gt; which team of threads runs it.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;CoroutineName:&lt;/strong&gt; a name for debugging.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;CoroutineExceptionHandler:&lt;/strong&gt; what to do if it fails and nobody catches the exception.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;You combine them with &lt;code&gt;+&lt;/code&gt;, and children inherit their parent&apos;s context unless they override part of it:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineName(&quot;Profile&quot;))
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Part 6: Job and cancellation&lt;/h2&gt;
+&lt;p&gt;Every &lt;code&gt;launch&lt;/code&gt; returns a &lt;strong&gt;Job&lt;/strong&gt;, a handle to the coroutine and its node in the family tree:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;val job = scope.launch { pollServerForever() }
+
+job.isActive
+job.cancel()
+job.join()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;job.isActive&lt;/code&gt; tells you whether the coroutine is still running. &lt;code&gt;job.cancel()&lt;/code&gt; asks it to stop, and &lt;code&gt;job.join()&lt;/code&gt; waits until it has fully finished.&lt;/p&gt;
+&lt;h3&gt;Cancellation is cooperative&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;cancel()&lt;/code&gt; doesn&apos;t kill a coroutine instantly. It politely &lt;em&gt;asks&lt;/em&gt; it to stop, and the coroutine notices at its next &lt;strong&gt;suspension point&lt;/strong&gt; (&lt;code&gt;delay&lt;/code&gt;, &lt;code&gt;withContext&lt;/code&gt;, &lt;code&gt;await&lt;/code&gt; and so on). Code that never suspends never notices:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;scope.launch(Dispatchers.Default) {
+    for (i in 0 until 1_000_000_000) {
+        ensureActive()
+        crunchNumbers(i)
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;On every pass of the loop, &lt;code&gt;ensureActive()&lt;/code&gt; checks whether the coroutine has been cancelled and stops it there if so. Without that check, the loop would run to the end even after &lt;code&gt;cancel()&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;Cancellation is a request, not a forced stop. A coroutine only stops if it checks for that request now and then. Calling &lt;code&gt;ensureActive()&lt;/code&gt;, checking &lt;code&gt;isActive&lt;/code&gt; or calling &lt;code&gt;yield()&lt;/code&gt; is that check.&lt;/p&gt;
+&lt;p&gt;If you need to run cleanup that itself suspends after cancellation (closing a connection, saving a draft), wrap it in &lt;code&gt;withContext(NonCancellable) { ... }&lt;/code&gt; inside a &lt;code&gt;finally&lt;/code&gt; block.&lt;/p&gt;
+&lt;h3&gt;The &lt;code&gt;CancellationException&lt;/code&gt; trap&lt;/h3&gt;
+&lt;p&gt;Cancellation works by throwing a special &lt;code&gt;CancellationException&lt;/code&gt; at the suspension point. If you catch every exception, you swallow the cancellation and your coroutine keeps running after it should have stopped:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;try { api.getUser() } catch (e: Exception) { showError(e) }
+
+try {
+    api.getUser()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    showError(e)
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The first version is wrong: catching &lt;code&gt;Exception&lt;/code&gt; also catches &lt;code&gt;CancellationException&lt;/code&gt;, so the coroutine never learns it was cancelled. The second version is right: it rethrows &lt;code&gt;CancellationException&lt;/code&gt; first and only shows an error for real failures.&lt;/p&gt;
+&lt;p&gt;The same trap hides in &lt;code&gt;runCatching { }&lt;/code&gt; around suspend calls: it catches &lt;code&gt;CancellationException&lt;/code&gt; too.&lt;/p&gt;
+&lt;h2&gt;Part 7: Job vs SupervisorJob, what happens when a child fails?&lt;/h2&gt;
+&lt;p&gt;This is the part that confuses almost everyone, and the answer is one rule.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;flowchart TB
+    subgraph J[&quot;Job: one failure cancels the whole family&quot;]
+        JP[&quot;Parent: Job&amp;lt;br/&amp;gt;fails too&quot;]
+        JP --- JU[&quot;loadUser&amp;lt;br/&amp;gt;cancelled&quot;]
+        JP --- JPo[&quot;loadPosts&amp;lt;br/&amp;gt;throws&quot;]
+        JP --- JF[&quot;loadFriends&amp;lt;br/&amp;gt;cancelled&quot;]
+    end
+    subgraph S[&quot;SupervisorJob: the failure stays with one child&quot;]
+        SP[&quot;Parent: SupervisorJob&amp;lt;br/&amp;gt;unaffected&quot;]
+        SP --- SU[&quot;loadUser&amp;lt;br/&amp;gt;keeps running&quot;]
+        SP --- SPo[&quot;loadPosts&amp;lt;br/&amp;gt;throws&quot;]
+        SP --- SF[&quot;loadFriends&amp;lt;br/&amp;gt;keeps running&quot;]
+    end
+    classDef failed fill:#3a1d1d,stroke:#d14343,color:#f5d5d5
+    classDef cancelled fill:#3a2f15,stroke:#e0a100,color:#f5e6c4
+    classDef ok fill:#163220,stroke:#2e9e44,color:#cdebd3
+    class JP,JPo,SPo failed
+    class JU,JF cancelled
+    class SU,SF ok
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;With a regular Job, one child&apos;s failure cancels its siblings and its parent. With a SupervisorJob, only the child that threw fails.&lt;/p&gt;
+&lt;h3&gt;Regular &lt;code&gt;Job&lt;/code&gt;: one fails, everyone fails&lt;/h3&gt;
+&lt;p&gt;With a normal &lt;code&gt;Job&lt;/code&gt;, when one child throws:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;That child fails.&lt;/li&gt;
+&lt;li&gt;It tells its parent, &quot;I failed.&quot;&lt;/li&gt;
+&lt;li&gt;The parent cancels all its other children.&lt;/li&gt;
+&lt;li&gt;The parent fails too and tells &lt;em&gt;its&lt;/em&gt; parent, all the way up the tree.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;The children share one fate. If any one of them fails, the parent cancels the rest and fails too.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;val scope = CoroutineScope(Job())
+
+scope.launch {
+    launch { loadUser() }
+    launch { throw IOException(&quot;Posts failed&quot;) }
+    launch { loadFriends() }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The second child throws an &lt;code&gt;IOException&lt;/code&gt;. That failure cancels its siblings, &lt;code&gt;loadUser()&lt;/code&gt; and &lt;code&gt;loadFriends()&lt;/code&gt;, then fails the parent, and the scope is dead: it can&apos;t start new work.&lt;/p&gt;
+&lt;p&gt;That&apos;s what you &lt;strong&gt;want&lt;/strong&gt; when tasks depend on each other. If you need the user &lt;em&gt;and&lt;/em&gt; their posts to build one screen, there&apos;s no point carrying on when one has failed.&lt;/p&gt;
+&lt;h3&gt;&lt;code&gt;SupervisorJob&lt;/code&gt;: one fails, the others carry on&lt;/h3&gt;
+&lt;p&gt;A &lt;code&gt;SupervisorJob&lt;/code&gt; changes one rule: &lt;strong&gt;a child&apos;s failure doesn&apos;t cancel its siblings or its parent.&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Each child succeeds or fails on its own. One failure doesn&apos;t affect the others.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+scope.launch { loadUser() }
+scope.launch { throw IOException(&quot;Posts failed&quot;) }
+scope.launch { loadFriends() }
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Again the second coroutine throws, but this time it fails alone. &lt;code&gt;loadUser()&lt;/code&gt; and &lt;code&gt;loadFriends()&lt;/code&gt; keep running, and the scope stays usable.&lt;/p&gt;
+&lt;p&gt;Use it for &lt;strong&gt;independent&lt;/strong&gt; tasks, like separate widgets on a dashboard. This is exactly why &lt;code&gt;viewModelScope&lt;/code&gt; and &lt;code&gt;lifecycleScope&lt;/code&gt; are built on a &lt;code&gt;SupervisorJob&lt;/code&gt;: one failed request shouldn&apos;t kill your whole ViewModel.&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;&quot;Doesn&apos;t affect siblings&quot; doesn&apos;t mean &quot;the exception disappears.&quot;&lt;/strong&gt; The failed child still has to handle its exception, with try/catch or a &lt;code&gt;CoroutineExceptionHandler&lt;/code&gt;. Otherwise, on Android, the app still crashes.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h3&gt;The most common &lt;code&gt;SupervisorJob&lt;/code&gt; mistake&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;scope.launch(SupervisorJob()) {
+    launch { throw Exception() }
+    launch { loadFriends() }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;This looks supervised, but it isn&apos;t: the first child&apos;s exception still cancels its sibling.&lt;/p&gt;
+&lt;p&gt;The &lt;code&gt;SupervisorJob()&lt;/code&gt; you passed becomes the parent of the &lt;em&gt;outer&lt;/em&gt; &lt;code&gt;launch&lt;/code&gt;, not of the inner ones. The outer &lt;code&gt;launch&lt;/code&gt; creates its own regular &lt;code&gt;Job&lt;/code&gt; for its body, and the two inner children belong to that. Worse, you&apos;ve cut this coroutine out of &lt;code&gt;scope&lt;/code&gt;&apos;s family tree, so cancelling &lt;code&gt;scope&lt;/code&gt; no longer cancels it.&lt;/p&gt;
+&lt;p&gt;The fix is &lt;code&gt;supervisorScope&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;scope.launch {
+    supervisorScope {
+        launch { throw Exception() }
+        launch { loadFriends() }
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Inside &lt;code&gt;supervisorScope&lt;/code&gt;, the first child fails alone, so handle its exception there. &lt;code&gt;loadFriends()&lt;/code&gt; keeps running.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;coroutineScope { }&lt;/code&gt; and &lt;code&gt;supervisorScope { }&lt;/code&gt; are the &lt;code&gt;Job&lt;/code&gt; and &lt;code&gt;SupervisorJob&lt;/code&gt; versions of the same thing: a mini scope that waits for all its children to finish.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;&lt;/th&gt;
+&lt;th&gt;&lt;code&gt;Job&lt;/code&gt; / &lt;code&gt;coroutineScope&lt;/code&gt;&lt;/th&gt;
+&lt;th&gt;&lt;code&gt;SupervisorJob&lt;/code&gt; / &lt;code&gt;supervisorScope&lt;/code&gt;&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;A child fails: siblings&lt;/td&gt;
+&lt;td&gt;Cancelled&lt;/td&gt;
+&lt;td&gt;Keep running&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;A child fails: parent&lt;/td&gt;
+&lt;td&gt;Fails too&lt;/td&gt;
+&lt;td&gt;Unaffected&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Use when&lt;/td&gt;
+&lt;td&gt;Tasks depend on each other (all or nothing)&lt;/td&gt;
+&lt;td&gt;Tasks are independent&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Example&lt;/td&gt;
+&lt;td&gt;Load user and posts to build one screen&lt;/td&gt;
+&lt;td&gt;Separate dashboard widgets&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h2&gt;Part 8: Where do exceptions actually go?&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;launch&lt;/code&gt; and &lt;code&gt;async&lt;/code&gt; treat failures differently:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;launch&lt;/code&gt;&lt;/strong&gt; reports its exception as soon as it fails, and the exception travels up the family tree. Catch it &lt;em&gt;inside&lt;/em&gt; the coroutine with try/catch, or let a &lt;code&gt;CoroutineExceptionHandler&lt;/code&gt; log it. A handler only takes effect on a &lt;strong&gt;root&lt;/strong&gt; coroutine (or a direct child of a supervisor); one installed on an inner child is ignored.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;async&lt;/code&gt;&lt;/strong&gt; stores its exception and rethrows it when you call &lt;code&gt;await()&lt;/code&gt;. But in a regular &lt;code&gt;Job&lt;/code&gt; tree, a failed &lt;code&gt;async&lt;/code&gt; &lt;strong&gt;still cancels its parent&lt;/strong&gt; straight away, even if you wrap &lt;code&gt;await()&lt;/code&gt; in try/catch.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;So when you want to run requests in parallel and handle a failure yourself, wrap them in their own scope and catch around &lt;em&gt;that&lt;/em&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;viewModelScope.launch {
+    try {
+        val (user, posts) = coroutineScope {
+            val user = async { api.getUser() }
+            val posts = async { api.getPosts() }
+            user.await() to posts.await()
+        }
+        showContent(user, posts)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        showError(e)
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;coroutineScope&lt;/code&gt; rethrows its children&apos;s failure to whoever called it, so the try/catch sees it and &lt;code&gt;viewModelScope&lt;/code&gt; stays healthy.&lt;/p&gt;
+&lt;p&gt;And a last-resort logger for a scope you own:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;val handler = CoroutineExceptionHandler { _, e -&amp;gt; Log.e(&quot;Sync&quot;, &quot;Unhandled&quot;, e) }
+val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + handler)
+
+scope.launch { syncContacts() }
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;CoroutineExceptionHandler&lt;/code&gt; catches any failure nobody else handled. Because it is part of the scope, a failure in &lt;code&gt;syncContacts()&lt;/code&gt; is logged instead of crashing the app.&lt;/p&gt;
+&lt;h2&gt;Putting it all together&lt;/h2&gt;
+&lt;p&gt;Back to the apartment one last time:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Process:&lt;/strong&gt; your apartment, with its own memory.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Main thread:&lt;/strong&gt; the one worker who paints the flipbook every 16 ms. Never make them wait.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Thread:&lt;/strong&gt; another worker. Useful, but expensive, and it blocks while waiting.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Coroutine:&lt;/strong&gt; a task with a sticky note. It can pause, free its worker and resume later.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Dispatcher:&lt;/strong&gt; the manager who picks the team: Main for UI, IO for waiting, Default for crunching.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Scope:&lt;/strong&gt; the family a task belongs to, so it&apos;s cleaned up when the screen goes away.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Job:&lt;/strong&gt; the task&apos;s place in the family tree; lets you cancel it or wait for it.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Job vs SupervisorJob:&lt;/strong&gt; group project (one fails, all fail) vs individual homework (failures stay contained).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Five rules to take with you:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Never block the main thread. Move slow work with &lt;code&gt;withContext&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Make your suspend functions main-safe.&lt;/li&gt;
+&lt;li&gt;Launch from a lifecycle-aware scope, never &lt;code&gt;GlobalScope&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Never swallow &lt;code&gt;CancellationException&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Use &lt;code&gt;supervisorScope&lt;/code&gt; for independent work, &lt;code&gt;coroutineScope&lt;/code&gt; for all-or-nothing work. Don&apos;t pass &lt;code&gt;SupervisorJob()&lt;/code&gt; to &lt;code&gt;launch&lt;/code&gt;.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h3&gt;What&apos;s next&lt;/h3&gt;
+&lt;p&gt;Remember that every worker shares the same apartment? When two coroutines on different threads change the same variable at the same time, you get race conditions. The next article covers shared mutable state: what goes wrong, and how &lt;code&gt;Mutex&lt;/code&gt;, atomics and &lt;code&gt;StateFlow&lt;/code&gt; fix it.&lt;/p&gt;
+</content:encoded><category>kotlin</category><category>android</category><category>concurrency</category><category>coroutines</category></item><item><title>Building A Synchronous Native Key-Value Database for Flutter + Rust</title><link>https://demola.dev/writing/building-rodinia-synchronous-kv-database-flutter-rust</link><guid isPermaLink="true">https://demola.dev/writing/building-rodinia-synchronous-kv-database-flutter-rust</guid><description>Rodinia is a Redis-inspired key-value store for Flutter with a Rust engine: synchronous reads, an append-only log with crash recovery, a Dart-side LRU cache, per-key encryption and watch(), benchmarked against Hive, get_storage, shared_preferences and sqflite.</description><pubDate>Sun, 15 Nov 2026 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Overview&lt;/h2&gt;
 &lt;p&gt;There are plenty of key-value stores for Flutter today: &lt;code&gt;shared_preferences&lt;/code&gt;, &lt;code&gt;flutter_secure_storage&lt;/code&gt;, &lt;code&gt;get_storage&lt;/code&gt; and Hive. They&apos;re all good libraries, and they all make trade-offs. To be honest, some trade-offs can&apos;t be avoided. But some of them, like the platform-channel overhead in SharedPreferences, are easy to ignore until they come back and bite you hard.&lt;/p&gt;
 &lt;p&gt;So I built &lt;strong&gt;Rodinia&lt;/strong&gt;, a key-value database for Flutter inspired by Redis.&lt;/p&gt;
 &lt;p&gt;That might sound like a strange name for a database. Rodinia was an ancient supercontinent that joined almost all of Earth&apos;s landmasses during the Proterozoic Eon. The name comes from the Russian word &lt;em&gt;rodina&lt;/em&gt;, meaning &quot;motherland.&quot; I chose it because that&apos;s exactly what this database tries to do: bring the strengths of these approaches together. Also, it sounded cool 😎.&lt;/p&gt;

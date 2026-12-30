@@ -14,9 +14,10 @@ export async function getStaticPaths() {
 
 const { project } = Astro.props;
 const { Content } = await project.render();
-const { title, subtitle, description, tags, image_url, github, play_store, app_store } = project.data;
+const { title, subtitle, description, tags, image_url, website, github, play_store, app_store } = project.data;
 // The first available link is the page's one lead (glass) action; the rest are flat.
 const links = [
+  website && { href: website, label: 'Visit site' },
   github && { href: github, label: 'GitHub' },
   play_store && { href: play_store, label: 'Play Store' },
   app_store && { href: app_store, label: 'App Store' },
