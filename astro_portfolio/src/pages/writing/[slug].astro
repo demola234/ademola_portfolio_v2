@@ -1,6 +1,6 @@
 ---
 import Newsletter from '../../components/Newsletter.astro';
-import { getCollection } from 'astro:content';
+import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Nav from '../../components/layout/Nav.astro';
 import Comments from '../../components/blogs/Comments';
@@ -13,7 +13,7 @@ export async function getStaticPaths() {
     .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 
   return posts.map((post, i) => ({
-    params: { slug: post.slug },
+    params: { slug: post.id },
     props: {
       post,
       prev: i < posts.length - 1 ? posts[i + 1] : null,
@@ -23,7 +23,7 @@ export async function getStaticPaths() {
 }
 
 const { post, prev, next } = Astro.props;
-const { Content, headings } = await post.render();
+const { Content, headings } = await render(post);
 
 const formattedDate = post.data.date.toLocaleDateString('en-US', {
   weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
@@ -33,12 +33,12 @@ const formattedDate = post.data.date.toLocaleDateString('en-US', {
 // article body, skip the cover so it isn't shown twice.
 const showCover = !!post.data.image_url && !post.body.includes(`](${post.data.image_url})`);
 
-const audio = (audioManifest as Record<string, AudioEntry>)[post.slug];
+const audio = (audioManifest as Record<string, AudioEntry>)[post.id];
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 const twitterText = encodeURIComponent(post.data.title);
-const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
+const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.id}`);
 ---
 
 <BaseLayout
@@ -176,13 +176,13 @@ const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
   {(prev || next) && (
     <div class="art-prevnext">
       {prev ? (
-        <a href={`/writing/${prev.slug}`} class="prevnext-link">
+        <a href={`/writing/${prev.id}`} class="prevnext-link">
           <span class="prevnext-dir">← Previous</span>
           <span class="prevnext-title">{prev.data.title}</span>
         </a>
       ) : <div />}
       {next ? (
-        <a href={`/writing/${next.slug}`} class="prevnext-link prevnext-link--right">
+        <a href={`/writing/${next.id}`} class="prevnext-link prevnext-link--right">
           <span class="prevnext-dir">Next →</span>
           <span class="prevnext-title">{next.data.title}</span>
         </a>
@@ -674,6 +674,8 @@ const pageUrl = encodeURIComponent(`https://demola.dev/writing/${post.slug}`);
     position: absolute;
     inset: 0;
     transition: opacity 0.4s ease;
+    /* Clicks go through to the image (it opens in the viewer) */
+    pointer-events: none;
   }
   :global(.prose .img-reveal.is-revealed .img-reveal__fx) {
     opacity: 0;

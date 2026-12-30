@@ -27,7 +27,7 @@ export async function GET(context: APIContext) {
       title: post.data.title,
       description: post.data.excerpt,
       pubDate: post.data.date,
-      link: `/writing/${post.slug}`,
+      link: `/writing/${post.id}`,
       categories: post.data.tags,
       content: absolutize(
         sanitizeHtml(md.render(post.body), {

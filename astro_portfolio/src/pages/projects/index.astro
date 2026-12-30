@@ -20,7 +20,7 @@ const projects = (await getCollection('projects'))
 
     <div class="proj-list">
       {projects.map((p) => (
-        <a href={`/projects/${p.slug}`} class="proj-row">
+        <a href={`/projects/${p.id}`} class="proj-row">
           <div class="proj-row__main">
             <h2 class="proj-row__title">{p.data.title}</h2>
             <p class="proj-row__desc text-secondary">{p.data.description}</p>

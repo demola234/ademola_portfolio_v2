@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content';
+import { getCollection, render } from 'astro:content';
 import { Image } from 'astro:assets';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Nav from '../../components/layout/Nav.astro';
@@ -41,12 +41,12 @@ const allTags = [...new Set(notes.flatMap((n) => n.data.tags ?? []))].sort();
           .join(' ')
           .slice(0, 200) + '…';
 
-        const { Content } = isLong ? { Content: null } : await note.render();
+        const { Content } = isLong ? { Content: null } : await render(note);
         const dateLabel = note.data.date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
         const tagStr = (note.data.tags ?? []).join(',');
         const { book } = note.data;
         if (book) return (
-          <a href={`/notes/${note.slug}`} class="note-card card note-card--linked book-card" data-tags={tagStr}>
+          <a href={`/notes/${note.id}`} class="note-card card note-card--linked book-card" data-tags={tagStr}>
             <div class="book-card__shelf">
               <Image src={book.cover} alt="" width={240} class="book-cover book-card__cover" />
             </div>
@@ -73,7 +73,7 @@ const allTags = [...new Set(notes.flatMap((n) => n.data.tags ?? []))].sort();
               </div>
             </div>
             {isLong ? (
-              <a href={`/notes/${note.slug}`} class="note-link-body">
+              <a href={`/notes/${note.id}`} class="note-link-body">
                 <p class="note-preview">{preview}</p>
                 <span class="note-read">read note →</span>
               </a>

@@ -1,8 +1,8 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
-import tailwind from '@astrojs/tailwind';
-import vercel from '@astrojs/vercel/static';
+import vercel from '@astrojs/vercel';
+import { unified } from '@astrojs/markdown-remark';
 import rehypeImageDims from './src/plugins/rehype-image-dims.mjs';
 
 // Glaze: colour means status, so code is set in ink at its steps (no hues).
@@ -27,12 +27,12 @@ export default defineConfig({
   site: 'https://demola.dev',
   output: 'static',
   adapter: vercel(),
-  integrations: [react(), tailwind()],
+  integrations: [react()],
   markdown: {
     shikiConfig: { theme: glazeInk },
     // Mermaid blocks are left as plain <pre><code class="language-mermaid">
     // and turned into diagrams on the client (see writing/[slug].astro)
     syntaxHighlight: { type: 'shiki', excludeLangs: ['mermaid', 'math'] },
-    rehypePlugins: [rehypeImageDims],
+    processor: unified({ rehypePlugins: [rehypeImageDims] }),
   },
 });

@@ -33,7 +33,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))].sort();
     <div class="post-list" id="post-list">
       {posts.map((p) => (
         <a
-          href={`/writing/${p.slug}`}
+          href={`/writing/${p.id}`}
           class="post-row"
           data-tags={p.data.tags.join(',')}
         >

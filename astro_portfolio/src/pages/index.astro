@@ -14,7 +14,7 @@ const selectedWork = allProjects.slice(0, 3).map((p, i) => ({
   title: p.data.title,
   sub: p.data.subtitle,
   stack: p.data.tags.slice(0, 3).join(' · '),
-  slug: p.slug,
+  slug: p.id,
 }));
 
 const posts = (await getCollection('writing'))
@@ -127,7 +127,7 @@ const youtube = [
       </div>
       <div class:list={['reading', { 'reading--solo': !reading }]}>
         {reading && (
-          <a href={`/notes/${reading.slug}`} class="reading__main card">
+          <a href={`/notes/${reading.id}`} class="reading__main card">
             <Image src={reading.data.book!.cover} alt="" width={200} class="book-cover reading__cover" />
             <div>
               <span class="badge badge--reading">reading</span>
@@ -142,7 +142,7 @@ const youtube = [
             <div class="reading__label mono">recently read</div>
             <div class="reading__covers">
               {recentlyRead.map((b) => (
-                <a href={`/notes/${b.slug}`} class="reading__thumb" title={`${b.data.book!.title} by ${b.data.book!.author}`}>
+                <a href={`/notes/${b.id}`} class="reading__thumb" title={`${b.data.book!.title} by ${b.data.book!.author}`}>
                   <Image src={b.data.book!.cover} alt={`${b.data.book!.title} by ${b.data.book!.author}`} width={120} class="book-cover" />
                 </a>
               ))}
@@ -161,7 +161,7 @@ const youtube = [
     </div>
     <div class="row-list">
       {posts.map((p) => (
-        <a href={`/writing/${p.slug}`} class="rowa post-row">
+        <a href={`/writing/${p.id}`} class="rowa post-row">
           <span class="post-row__title">{p.data.title}</span>
           <span class="post-row__meta mono">
             {p.data.date.toLocaleDateString('en-US',{month:'short',year:'numeric'})} · {p.data.readMins} min
